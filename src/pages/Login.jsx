@@ -21,6 +21,7 @@ const Login = () => {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    setError(null);
     try {
       const response = await axios.post(`${API_BASE_URL}/api/auth/login`, {
         email,
@@ -37,11 +38,16 @@ const Login = () => {
         }
       }
     } catch (requestError) {
-      if (requestError.response && !requestError.response.data.success) {
-        setError(requestError.response.data.error);
-      } else {
-        setError("Server error");
-      }
+      const response = requestError.response;
+      const data = response?.data;
+      const serverMessage = typeof data?.error === "string" ? data.error : data?.message;
+      setError(
+        typeof serverMessage === "string" && serverMessage.trim()
+          ? serverMessage
+          : response
+            ? "Sign-in failed. Please try again shortly."
+            : "Unable to connect to the server. Please check your connection and try again."
+      );
     }
   };
 

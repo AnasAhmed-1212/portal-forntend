@@ -1,6 +1,7 @@
 import React from "react";
-import { Boxes, FileText, LayoutDashboard, UsersRound } from "lucide-react";
+import { Boxes, FileText, Fuel, LayoutDashboard, UsersRound } from "lucide-react";
 import DashboardSidebar from "./DashboardSidebar";
+import { useAuth } from "../../context/authContext";
 
 const navigation = [
   { to: "/seller-dashboard", label: "Overview", icon: LayoutDashboard, end: true },
@@ -9,8 +10,12 @@ const navigation = [
   { to: "/seller-dashboard/items", label: "Items", icon: Boxes },
 ];
 
-const SellerSideBar = (props) => (
-  <DashboardSidebar {...props} panelLabel="Digital invoicing portal" navigation={navigation} />
-);
+const SellerSideBar = (props) => {
+  const { user } = useAuth();
+  const items = user?.canManagePetroleumInvoices
+    ? [...navigation, { to: "/seller-dashboard/petroleum", label: "Petroleum invoices", icon: Fuel }]
+    : navigation;
+  return <DashboardSidebar {...props} panelLabel="Digital invoicing portal" navigation={items} />;
+};
 
 export default SellerSideBar;

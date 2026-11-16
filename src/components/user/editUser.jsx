@@ -17,6 +17,7 @@ const EditUser = () => {
     role: "Employee",
     sellerId: "",
     isActive: true,
+    canManagePetroleumInvoices: false,
   });
 
   // Fetch user data and sellers
@@ -62,6 +63,7 @@ const EditUser = () => {
             role: user.role || "Employee",
             sellerId: user.sellerId?._id || "",
             isActive: user.isActive ?? true,
+            canManagePetroleumInvoices: user.canManagePetroleumInvoices === true,
           });
         } else {
           alert("User not found");
@@ -104,6 +106,7 @@ const EditUser = () => {
         role: formData.role,
         sellerId: formData.role === "admin" ? null : formData.sellerId || null,
         isActive: formData.isActive,
+        canManagePetroleumInvoices: formData.canManagePetroleumInvoices,
       };
 
       // Only include password if provided
@@ -269,6 +272,14 @@ const EditUser = () => {
           </p>
         </div>
 
+        <div className="mb-6 rounded-lg border p-4">
+          <label className="flex items-center gap-3">
+            <input type="checkbox" name="canManagePetroleumInvoices" checked={formData.canManagePetroleumInvoices}
+              onChange={handleChange} disabled={formData.role === "admin"} className="size-4" />
+            <span className="text-sm font-medium">Allow petroleum invoices</span>
+          </label>
+          <p className="mt-2 text-xs text-muted-foreground">Enables the separate petroleum section for this user. Administrators always have access.</p>
+        </div>
         {/* Active Status */}
         <div className="mb-6">
           <label className="flex items-center gap-3 cursor-pointer">

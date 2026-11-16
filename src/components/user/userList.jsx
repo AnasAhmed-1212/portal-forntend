@@ -37,6 +37,7 @@ const UserList = () => {
           email: user.email,
           role: user.role,
           isActive: user.isActive,
+          canManagePetroleumInvoices: user.canManagePetroleumInvoices === true,
           sellerId: user.sellerId,
           sellerBusinessName: user.sellerId?.sellerBusinessName || "Not Assigned",
           sellerIsActive: user.sellerId?.isActive ?? null,
@@ -115,6 +116,7 @@ const UserList = () => {
     { name: "Role", selector: (row) => row.role, sortable: true },
     { name: "Assigned Seller", selector: (row) => row.sellerBusinessName, sortable: true },
     { name: "Status", selector: (row) => row.isActive ? "Active" : "Inactive", sortable: true },
+    { name: "Petroleum access" },
     { name: "Actions", selector: (row) => row._id },
   ];
 
@@ -174,6 +176,9 @@ const UserList = () => {
                         ) : <span className="text-muted-foreground">Not assigned</span>}
                       </TableCell>
                       <TableCell><Badge variant={user.isActive ? "secondary" : "destructive"}>{user.isActive ? "Active" : "Inactive"}</Badge></TableCell>
+                      <TableCell><Badge variant={user.role === "admin" || user.canManagePetroleumInvoices ? "secondary" : "outline"}>
+                        {user.role === "admin" ? "Administrator" : user.canManagePetroleumInvoices ? "Allowed" : "Disabled"}
+                      </Badge></TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
                           <Button type="button" variant="ghost" size="icon-sm" onClick={() => handleToggleStatus(user._id)} title={user.isActive ? "Deactivate" : "Activate"}>

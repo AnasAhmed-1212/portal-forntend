@@ -13,38 +13,47 @@ const AuthContext = ({children}) => {
   const [user , setUser] = useState(null);
   const [loading , setLoading] = useState(true);
   
-  useEffect(()=>{
-
-    const verifyUser = async ()=>{
+  useEffect(() => {
+    let disposed = false;
+    let inFlight = false;
+    const verifyUser = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      const token = localStorage.getItem("token");
       try {
-         const token = localStorage.getItem('token')
-         if(token){
-         const response = await axios.get(`${API_BASE_URL}/api/auth/verify` , {
-          headers:{
-            "Authorization": `Bearer ${token}`
-          }
-         })
-         if(response.data.success){
-            setUser(response.data.user)    
-         }
-        }else{
+        if (!token) {
+          if (!disposed) setUser(null);
+          return;
+        }
+        const response = await axios.get(`${API_BASE_URL}/api/auth/verify`, {
+          headers: { Authorization: `Bearer ${token}` }, timeout: 10000,
+        });
+        if (!disposed && localStorage.getItem("token") === token && response.data.success) {
+          setUser(response.data.user);
+        }
+      } catch (error) {
+        if (!disposed && localStorage.getItem("token") === token && [401, 403].includes(error.response?.status)) {
           setUser(null);
-          setLoading(false)
-         }
-        
-      }
-      
-      catch (error) {
-        // Token invalid or expired - clear user and remove token
-        console.error("Auth verify failed:", error.response?.data?.error || error.message);
-        setUser(null);
-        localStorage.removeItem("token");
-      }finally{
-          setLoading(false)
+          localStorage.removeItem("token");
+        }
+      } finally {
+        inFlight = false;
+        if (!disposed) setLoading(false);
       }
     };
+    const refreshVisibleUser = () => { if (!document.hidden) verifyUser(); };
     verifyUser();
-  },[])
+    // Apply admin permission changes without requiring the user to sign out.
+    const timer = window.setInterval(refreshVisibleUser, 30000);
+    window.addEventListener("focus", refreshVisibleUser);
+    document.addEventListener("visibilitychange", refreshVisibleUser);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshVisibleUser);
+      document.removeEventListener("visibilitychange", refreshVisibleUser);
+    };
+  }, []);
 
   const login = (user) =>{
      setUser(user)

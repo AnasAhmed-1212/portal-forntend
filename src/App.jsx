@@ -23,6 +23,9 @@ import SellerList from './components/seller/sellerList.jsx';
 import AddSeller from './components/seller/addSeller.jsx';
 import EditSeller from './components/seller/editSeller.jsx';
 import SandboxPanel from './components/sandbox/SandboxPanel.jsx';
+import PetroleumAccess from './components/petroleum/PetroleumAccess.jsx';
+import PetroleumList from './components/petroleum/PetroleumList.jsx';
+import PetroleumEditor from './components/petroleum/PetroleumEditor.jsx';
 import { LoaderCircle } from 'lucide-react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
@@ -72,6 +75,9 @@ function App() {
           <Route path="/admin-dashboard/seller/:id" element={<EditSeller />} />
 
           <Route path="/admin-dashboard/sandbox" element={<SandboxPanel />}></Route>
+          <Route path="/admin-dashboard/petroleum" element={<PetroleumList />} />
+          <Route path="/admin-dashboard/petroleum/new" element={<PetroleumEditor />} />
+          <Route path="/admin-dashboard/petroleum/:id" element={<PetroleumEditor />} />
 
           <Route path="/admin-dashboard/buyer/add/" element={<ListOfBuyer />}></Route>
           <Route path="/admin-dashboard/buyer/adding/" element={<AddBuyer />}></Route>
@@ -96,6 +102,9 @@ function App() {
           </PrivateRoute>
         }>
           <Route index element={<SellerSummary/>}></Route>
+          <Route path="/seller-dashboard/petroleum" element={<PetroleumAccess><PetroleumList /></PetroleumAccess>} />
+          <Route path="/seller-dashboard/petroleum/new" element={<PetroleumAccess><PetroleumEditor /></PetroleumAccess>} />
+          <Route path="/seller-dashboard/petroleum/:id" element={<PetroleumAccess><PetroleumEditor /></PetroleumAccess>} />
           <Route path="/seller-dashboard/buyer/add/" element={<ListOfBuyer />}></Route>
           <Route path="/seller-dashboard/buyer/adding/" element={<AddBuyer />}></Route>
           <Route path="/seller-dashboard/buyer/:id" element={<BuyerEdit />} />
