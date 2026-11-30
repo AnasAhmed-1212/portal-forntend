@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { SellerTokenStatus } from "@/components/shared/SellerTokenStatus";
 import { API_BASE_URL } from "../../lib/api";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -196,21 +197,21 @@ const AddUser = () => {
 
         {/* Assign Seller */}
         <div className="mb-4">
-          <Label className="block text-sm font-medium text-slate-700 mb-2">
-            Assign Seller <span className="text-slate-400">(Optional)</span>
+          <Label htmlFor="user-seller" className="block text-sm font-medium text-slate-700 mb-2">
+            Assign Seller
           </Label>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <FaBuilding className="text-slate-400" />
             </div>
             <NativeSelect
-              name="sellerId"
+              id="user-seller" name="sellerId"
               value={formData.sellerId}
               onChange={handleChange}
               disabled={formData.role === "admin"}
               className="h-10 pl-10"
             >
-              <option value="">-- Select Seller (Optional) --</option>
+              <option value="">Select seller</option>
               {sellers.map((seller) => (
                 <option key={seller._id} value={seller._id}>
                   {seller.sellerBusinessName} ({seller.sellerNTNCNIC}) {seller.isActive ? '' : ' - Inactive'}
@@ -218,6 +219,7 @@ const AddUser = () => {
               ))}
             </NativeSelect>
           </div>
+          {formData.role !== "admin" && <SellerTokenStatus key={formData.sellerId} sellerId={formData.sellerId} />}
           <p className="text-xs text-slate-500 mt-1">
             Leave empty for admin users. Employees must be assigned to a seller.
           </p>
