@@ -3,7 +3,7 @@ import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { Link } from "react-router-dom";
 import DataTable from "react-data-table-component";
 import axios from "axios";
-import { invoiceColumns, InvoiceButtons } from "../../utils/InvoiceHelper.jsx";
+import { getInvoiceStatus, invoiceColumns, InvoiceButtons } from "../../utils/InvoiceHelper.jsx";
 import { customTableStyles } from "../../utils/tableStyles";
 import { useAuth } from "../../context/authContext";
 import { Plus, Search } from "lucide-react";
@@ -39,6 +39,7 @@ const InvoiceList = () => {
         const data = (response.data.data || []).map((inv, index) => {
           const totalAmount =
             inv.items?.reduce((sum, item) => sum + (Number(item.totalValues) || 0), 0) || 0;
+          const status = getInvoiceStatus(inv);
 
           return {
             ...inv,
@@ -50,8 +51,8 @@ const InvoiceList = () => {
             invoiceDate: inv.invoiceDate ? new Date(inv.invoiceDate).toLocaleDateString("en-GB") : "N/A",
             amount: totalAmount.toFixed(2),
             scenarioId: inv.scenarioId || "N/A",
-            status: inv.isPublished ? "Published" : "Pending",
-            action: <InvoiceButtons _id={inv._id} isPublished={inv.isPublished} onInvoicePublished={fetchInvoices} />,
+            status,
+            action: <InvoiceButtons _id={inv._id} invoiceStatus={status} updatedAt={inv.updatedAt} onInvoicePublished={fetchInvoices} />,
           };
         });
         setInvoices(data);

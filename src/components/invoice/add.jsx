@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "../../lib/api";
+  import { calculateInvoiceLine, formatTaxRate, isThirdSchedule, roundMoney } from "./invoiceAmounts.js";
   import React, { useState, useEffect, useMemo } from "react";
   import { useNavigate, useParams } from "react-router-dom";
   import axios from "axios";
@@ -13,9 +14,9 @@ import { API_BASE_URL } from "../../lib/api";
     uoM: "",
     quantity: 1,
     rate: 0,
-    taxRate: 0,
+    taxRate: "",
     discount: 0,
-    salesTaxApplicable: 0,
+    salesTaxApplicable: "",
     extraTax: "",
     furtherTax: 0,
     valueSalesExcludingST: 0,
@@ -24,6 +25,8 @@ import { API_BASE_URL } from "../../lib/api";
     sroScheduleNo: "",
     sroItemSerialNo: "",
     fedPayable: 0,
+    fixedNotifiedValueOrRetailPrice: 0,
+    salesTaxWithheldAtSource: 0,
     petroleumLevyOn: 0,
   };
 
@@ -38,8 +41,7 @@ import { API_BASE_URL } from "../../lib/api";
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : "";
   };
 
-  const isPetroleumItem = (item, scenarioId) =>
-    scenarioId === "SN012" ||
+  const isPetroleumItem = (item) =>
     String(item?.itemSaleType || "").trim().toLowerCase() === "petroleum products";
 
   const AddInvoice = () => {
@@ -61,7 +63,6 @@ import { API_BASE_URL } from "../../lib/api";
     const seller = isAdmin ? sellers.find((s) => s._id === selectedSellerId) : user?.sellerId;
 
     const [invoice, setInvoice] = useState({
-      invoiceNumber: "",
       invoiceType: "Sale Invoice",
       invoiceDate: new Date().toISOString().slice(0, 10),
       buyerId: "",
@@ -69,19 +70,6 @@ import { API_BASE_URL } from "../../lib/api";
       invoiceRefNo: "",
       items: [{ ...defaultItem }],
     });
-
-    const parseTaxRate = (value) => {
-      if (typeof value === "number") return value;
-      const parsed = parseFloat(String(value || "").replace("%", "").trim());
-      return Number.isFinite(parsed) ? parsed : 0;
-    };
-
-    const formatTaxRate = (value) => {
-      const rate = String(value ?? "").trim();
-      if (!rate) return "0%";
-      if (/^exempt%?$/i.test(rate)) return "Exempt";
-      return /^\d+(?:\.\d+)?$/.test(rate) ? `${rate}%` : rate;
-    };
 
     const scopedBuyers = useMemo(() => {
       if (!isAdmin) return buyers;
@@ -167,7 +155,8 @@ import { API_BASE_URL } from "../../lib/api";
 
             const matchedBuyer = buyersData.find(
               (b) =>
-                b.ntnNumber === existingInvoice.buyerNTNCNIC &&
+                String(b.sellerId?._id || b.sellerId) === String(sellerIdValue) &&
+                String(b.ntnNumber || "") === String(existingInvoice.buyerNTNCNIC || "") &&
                 b.buyerBusinessName === existingInvoice.buyerBusinessName
             );
 
@@ -178,6 +167,7 @@ import { API_BASE_URL } from "../../lib/api";
               const derivedRate = qty > 0 ? (valueExcl + discount) / qty : 0;
               const matchedItem = itemsData.find(
                 (it) =>
+                  String(it.sellerId?._id || it.sellerId) === String(sellerIdValue) &&
                   String(it.itemName || "").trim().toLowerCase() ===
                     String(item.productDescription || "").trim().toLowerCase() &&
                   String(it.hsCode || "").trim() === String(item.hsCode || "").trim()
@@ -189,11 +179,11 @@ import { API_BASE_URL } from "../../lib/api";
                 hsCode: item.hsCode || "",
                 uoM: item.uoM || "",
                 quantity: qty,
-                rate: Number(derivedRate.toFixed(2)),
+                rate: item.unitPrice ?? Number(derivedRate.toPrecision(14)),
                 taxRate: formatTaxRate(item.rate),
                 discount,
                 salesTaxApplicable: Number(item.salesTaxApplicable) || 0,
-                extraTax: item.extraTax === "" ? "" : Number(item.extraTax) || 0,
+                extraTax: item.extraTax == null || item.extraTax === "" ? "" : Number(item.extraTax) || 0,
                 furtherTax: Number(item.furtherTax) || 0,
                 valueSalesExcludingST: valueExcl,
                 totalValues: Number(item.totalValues) || 0,
@@ -201,18 +191,21 @@ import { API_BASE_URL } from "../../lib/api";
                 sroScheduleNo: item.sroScheduleNo || "",
                 sroItemSerialNo: item.sroItemSerialNo || "",
                 fedPayable: Number(item.fedPayable) || 0,
+                fixedNotifiedValueOrRetailPrice: Number(item.fixedNotifiedValueOrRetailPrice) || 0,
+                salesTaxWithheldAtSource: Number(item.salesTaxWithheldAtSource) || 0,
                 petroleumLevyOn: normalizePetroleumLevy(item.petroleumLevyOn),
               };
             });
 
             setInvoice({
-              invoiceNumber: existingInvoice.invoiceNumber || "",
               invoiceType: existingInvoice.invoiceType || "Sale Invoice",
               invoiceDate: String(existingInvoice.invoiceDate || "").slice(0, 10),
               buyerId: matchedBuyer?._id || "",
               scenarioId: existingInvoice.scenarioId || "SN001",
               invoiceRefNo: existingInvoice.invoiceRefNo || "",
-              items: mappedItems.length ? mappedItems : [{ ...defaultItem }],
+              items: mappedItems.length ? mappedItems.map((item) => ({
+                ...item, ...calculateInvoiceLine(item),
+              })) : [{ ...defaultItem }],
             });
           }
         } catch (error) {
@@ -247,20 +240,10 @@ import { API_BASE_URL } from "../../lib/api";
 
     const updateItemCalculations = (items, index) => {
       const item = items[index];
-      const qty = Number(item.quantity) || 0;
-      const rate = Number(item.rate) || 0;
-      const disc = Number(item.discount) || 0;
-      const taxPrc = parseTaxRate(item.taxRate);
-      const eTax = Number(item.extraTax) || 0;
-      const fTax = Number(item.furtherTax) || 0;
-
-      const valueExclST = qty * rate - disc;
-      item.valueSalesExcludingST = Number(valueExclST.toFixed(2));
-
-      const sTax = valueExclST * (taxPrc / 100);
-      item.salesTaxApplicable = Number(sTax.toFixed(2));
-      item.totalValues = Number((valueExclST + sTax + eTax + fTax).toFixed(2));
-
+      const amounts = calculateInvoiceLine(item);
+      items[index] = { ...item, valueSalesExcludingST: amounts.valueSalesExcludingST,
+        salesTaxApplicable: amounts.manualTax ? item.salesTaxApplicable : amounts.salesTaxApplicable,
+        totalValues: amounts.totalValues, manualTax: amounts.manualTax };
       setInvoice((prev) => ({ ...prev, items }));
     };
 
@@ -283,9 +266,13 @@ import { API_BASE_URL } from "../../lib/api";
         itemId: selectedItem._id,
         productDescription: selectedItem.itemName,
         hsCode: selectedItem.hsCode,
-        uoM: selectedItem.unitOfMeasurement || "Units",
+        uoM: selectedItem.unitOfMeasurement || "",
         rate: selectedItem.sellingPrice || 0,
-        taxRate: selectedItem.taxRate || 0,
+        taxRate: selectedItem.taxRate ?? "",
+        salesTaxApplicable: "",
+        fixedNotifiedValueOrRetailPrice: 0,
+        salesTaxWithheldAtSource: 0,
+        fedPayable: 0,
         itemSaleType: selectedItem.itemSaleType,
         sroScheduleNo: selectedItem.sroSchedule || "",
         sroItemSerialNo: selectedItem.sroItem || "",
@@ -300,7 +287,10 @@ import { API_BASE_URL } from "../../lib/api";
     const handleRowChange = (index, field, value) => {
       setActiveItemIndex(index);
       const newItems = [...invoice.items];
-      newItems[index][field] = value;
+      newItems[index] = { ...newItems[index], [field]: value };
+      if (newItems[index].manualTax && ["quantity", "rate", "discount", "fixedNotifiedValueOrRetailPrice"].includes(field)) {
+        newItems[index].salesTaxApplicable = "";
+      }
       updateItemCalculations(newItems, index);
     };
 
@@ -331,15 +321,17 @@ import { API_BASE_URL } from "../../lib/api";
 
     const totals = useMemo(() => {
       return invoice.items.reduce(
-        (acc, itm) => {
-          acc.subtotal += Number(itm.valueSalesExcludingST) || 0;
-          acc.st += Number(itm.salesTaxApplicable) || 0;
-          acc.et += Number(itm.extraTax) || 0;
-          acc.ft += Number(itm.furtherTax) || 0;
-          acc.grand = acc.subtotal + acc.st + acc.et + acc.ft;
+        (acc, item) => {
+          const line = calculateInvoiceLine(item);
+          acc.subtotal += line.valueSalesExcludingST;
+          acc.st += Number(line.salesTaxApplicable);
+          acc.et += Number(line.extraTax);
+          acc.ft += line.furtherTax;
+          acc.fed += line.fedPayable;
+          acc.grand += line.totalValues;
           return acc;
         },
-        { subtotal: 0, st: 0, et: 0, ft: 0, grand: 0 }
+        { subtotal: 0, st: 0, et: 0, ft: 0, fed: 0, grand: 0 }
       );
     }, [invoice.items]);
 
@@ -349,22 +341,28 @@ import { API_BASE_URL } from "../../lib/api";
       if (!seller.isActive) return alert("Selected seller is inactive. Please activate seller first.");
 
       if (!selectedBuyer) return alert("Selected buyer is invalid for this seller.");
-      if (invoice.items.some((item) => !String(item.productDescription || "").trim())) {
-        return alert("Product description is required for every invoice item.");
+      if (invoice.invoiceType !== "Sale Invoice" && !invoice.invoiceRefNo.trim()) {
+        return alert("Enter the original FBR invoice number.");
       }
-      if (
-        invoice.items.some(
-          (item) =>
-            isPetroleumItem(item, invoice.scenarioId) &&
-            (!Number.isFinite(Number(item.petroleumLevyOn)) || Number(item.petroleumLevyOn) < 0)
-        )
-      ) {
-        return alert("Enter a valid Petroleum Levy On quantity for every Petroleum Products item.");
+      const lineAmounts = invoice.items.map(calculateInvoiceLine);
+      for (const [index, item] of invoice.items.entries()) {
+        const line = `Item ${index + 1}`;
+        const amounts = lineAmounts[index];
+        if (!/^\d{4}\.\d{4}$/.test(item.hsCode) || !item.uoM.trim() ||
+          !item.productDescription.trim() || !item.itemSaleType.trim() || !formatTaxRate(item.taxRate)) {
+          return alert(`${line}: Select an item with a description, HS code, unit, sale type and FBR rate.`);
+        }
+        if (amounts.valueSalesExcludingST < 0) return alert(`${line}: Discount exceeds the line value.`);
+        if (amounts.manualTax && amounts.salesTaxApplicable === "") return alert(`${line}: Enter the sales tax amount for this rate.`);
+        if (isThirdSchedule(item.itemSaleType) && !(Number(item.fixedNotifiedValueOrRetailPrice) > 0)) {
+          return alert(`${line}: Enter the fixed notified value or retail price.`);
+        }
       }
 
-      const fbrPayload = {
+      const localPayload = {
+        sellerId: seller._id,
         invoiceType: invoice.invoiceType,
-        invoiceDate: new Date(invoice.invoiceDate).toISOString().split("T")[0],
+        invoiceDate: invoice.invoiceDate,
         sellerBusinessName: seller.sellerBusinessName || "",
         sellerProvince: seller.sellerProvince || "",
         sellerNTNCNIC: seller.sellerNTNCNIC || "",
@@ -373,50 +371,36 @@ import { API_BASE_URL } from "../../lib/api";
         buyerBusinessName: selectedBuyer.buyerBusinessName || "",
         buyerProvince: selectedBuyer.province || "",
         buyerAddress: selectedBuyer.address || "",
-        invoiceRefNo: invoice.invoiceRefNo || "",
+        invoiceRefNo: invoice.invoiceType === "Sale Invoice" ? "" : invoice.invoiceRefNo.trim(),
         scenarioId: invoice.scenarioId || "SN001",
         buyerRegistrationType: selectedBuyer.registrationType || "Registered",
-        items: invoice.items.map((itm) => {
-          const valueExcl = Number(itm.valueSalesExcludingST) || 0;
-          const tax = Number(itm.salesTaxApplicable) || 0;
-          const extra = Number(itm.extraTax) || 0;
-          const further = Number(itm.furtherTax) || 0;
-          const total = valueExcl + tax + extra + further;
+        items: invoice.items.map((itm, index) => {
+          const amounts = lineAmounts[index];
 
           return {
             hsCode: itm.hsCode || "",
             productDescription: itm.productDescription || "",
             rate: formatTaxRate(itm.taxRate),
             uoM: itm.uoM || "",
-            quantity: Number(itm.quantity) || 0,
-            totalValues: Number(total.toFixed(2)),
-            valueSalesExcludingST: Number(valueExcl.toFixed(2)),
-            fixedNotifiedValueOrRetailPrice: 0.0,
-            salesTaxApplicable: Number(tax.toFixed(2)),
-            extraTax:
-              itm.extraTax === "" || itm.extraTax === undefined || itm.extraTax === null
-                ? ""
-                : Number(extra.toFixed(2)),
-            furtherTax: Number(further.toFixed(2)),
+            quantity: Number(itm.quantity),
+            unitPrice: Number(itm.rate),
+            totalValues: amounts.totalValues,
+            valueSalesExcludingST: amounts.valueSalesExcludingST,
+            fixedNotifiedValueOrRetailPrice: roundMoney(Number(itm.fixedNotifiedValueOrRetailPrice) || 0),
+            salesTaxApplicable: amounts.salesTaxApplicable,
+            extraTax: amounts.extraTax,
+            furtherTax: amounts.furtherTax,
             sroScheduleNo: itm.sroScheduleNo || "",
-            fedPayable: Number(itm.fedPayable) || 0,
-            discount: Number(itm.discount) || 0,
-            salesTaxWithheldAtSource: 0,
-            saleType: isPetroleumItem(itm, invoice.scenarioId)
-              ? "Petroleum Products"
-              : itm.itemSaleType || "Goods at standard rate (default)",
+            fedPayable: amounts.fedPayable,
+            discount: amounts.discount,
+            salesTaxWithheldAtSource: roundMoney(Number(itm.salesTaxWithheldAtSource) || 0),
+            saleType: itm.itemSaleType,
             sroItemSerialNo: itm.sroItemSerialNo || "",
-            ...(isPetroleumItem(itm, invoice.scenarioId)
+            ...(isPetroleumItem(itm)
               ? { petroleumLevyOn: Number(itm.petroleumLevyOn) }
               : {}),
           };
         }),
-      };
-
-      const localPayload = {
-        ...fbrPayload,
-        invoiceNumber: invoice.invoiceNumber || "",
-        sellerId: seller?._id,
       };
 
       try {
@@ -451,7 +435,7 @@ import { API_BASE_URL } from "../../lib/api";
         <form onSubmit={handleSubmit} className="surface-card mx-auto max-w-7xl overflow-hidden">
           <div className="p-4 lg:p-6 border-b border-slate-100 bg-slate-50/50">
             <h2 className="text-xl lg:text-2xl font-bold text-slate-800 flex items-center gap-2">
-              {isEditMode ? "Edit Invoice" : "Create Sale Invoice"}
+              {isEditMode ? "Edit Invoice" : "Create Invoice"}
             </h2>
           </div>
 
@@ -459,7 +443,11 @@ import { API_BASE_URL } from "../../lib/api";
             <div className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Invoice Type</label>
-                <input readOnly value={invoice.invoiceType} className="w-full mt-1 p-2 lg:p-3 bg-slate-100 border rounded-lg text-sm" />
+                <select name="invoiceType" value={invoice.invoiceType} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm">
+                  <option>Sale Invoice</option>
+                  <option>Debit Note</option>
+                  {invoice.invoiceType === "Credit Note" && <option>Credit Note</option>}
+                </select>
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Buyer</label>
@@ -491,13 +479,13 @@ import { API_BASE_URL } from "../../lib/api";
             <div className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Invoice Date</label>
-                <input type="date" name="invoiceDate" value={invoice.invoiceDate} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm" />
+                <input required type="date" name="invoiceDate" value={invoice.invoiceDate} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm" />
               </div>
-              <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Invoice Reference No</label>
-                <input type="text" name="invoiceRefNo" value={invoice.invoiceRefNo} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm" placeholder="Optional Ref No" />
-              </div>
-              <div>
+              {invoice.invoiceType !== "Sale Invoice" && <div>
+                <label className="text-xs font-bold text-slate-500 uppercase">Original FBR Invoice Number</label>
+                <input required type="text" name="invoiceRefNo" value={invoice.invoiceRefNo} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm" />
+              </div>}
+              {isPetroleumItem(invoice.items[activeItemIndex]) && <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">
                   Petroleum Levy On (Item {activeItemIndex + 1})
                 </label>
@@ -505,21 +493,16 @@ import { API_BASE_URL } from "../../lib/api";
                   type="number"
                   min="0"
                   step="any"
-                  required={isPetroleumItem(invoice.items[activeItemIndex], invoice.scenarioId)}
                   value={invoice.items[activeItemIndex]?.petroleumLevyOn ?? 0}
                   onChange={(e) => handleRowChange(activeItemIndex, "petroleumLevyOn", e.target.value)}
                   className="w-full mt-1 p-2 lg:p-3 border border-slate-300 rounded-lg text-sm"
                   placeholder="0 means no levy"
                 />
                 <p className="mt-1 text-xs text-slate-500">Enter the quantity subject to levy; use 0 for no levy.</p>
-              </div>
+              </div>}
             </div>
 
             <div className="space-y-4">
-              <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Scenario ID</label>
-                <input name="scenarioId" value={invoice.scenarioId} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm" />
-              </div>
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">
                   Product Description (Item {activeItemIndex + 1})
@@ -571,6 +554,21 @@ import { API_BASE_URL } from "../../lib/api";
               </button> 
             </div>
 
+            <fieldset className="mb-4 grid gap-3 sm:grid-cols-3">
+              <legend className="mb-2 text-sm font-semibold text-slate-700">Tax details for item {activeItemIndex + 1}</legend>
+              {[
+                ["fixedNotifiedValueOrRetailPrice", "Fixed notified value or retail price"],
+                ["salesTaxWithheldAtSource", "Sales tax withheld at source"],
+                ["fedPayable", "FED payable"],
+              ].map(([field, label]) => (
+                <label key={field} className="text-xs font-medium text-slate-600">
+                  {label}
+                  <input type="number" min="0" step="0.01" value={invoice.items[activeItemIndex]?.[field] ?? ""}
+                    onChange={(event) => handleRowChange(activeItemIndex, field, event.target.value)}
+                    className="mt-1 block w-full rounded border p-2 text-sm" />
+                </label>
+              ))}
+            </fieldset>
             <div className="overflow-x-auto border border-slate-200 rounded-lg">
               <table className="w-full text-left text-[11px] min-w-[900px]">
                 <thead className="bg-slate-50 text-slate-600 border-b">
@@ -619,14 +617,17 @@ import { API_BASE_URL } from "../../lib/api";
                       </td>
                       <td className="p-1 text-slate-500">{itm.hsCode}</td>
                       <td className="p-1 text-slate-500">{itm.uoM}</td>
-                      <td className="p-1"><input type="number" value={itm.quantity} onChange={(e) => handleRowChange(idx, "quantity", e.target.value)} className="w-14 border p-1 rounded text-sm" /></td>
-                      <td className="p-1"><input type="number" value={itm.rate} onChange={(e) => handleRowChange(idx, "rate", e.target.value)} className="w-16 border p-1 rounded text-sm" /></td>
-                      <td className="p-1"><input type="number" value={itm.discount} onChange={(e) => handleRowChange(idx, "discount", e.target.value)} className="w-14 border p-1 rounded text-sm" /></td>
+                      <td className="p-1"><input required type="number" min="0" step="any" value={itm.quantity} onChange={(e) => handleRowChange(idx, "quantity", e.target.value)} className="w-14 border p-1 rounded text-sm" /></td>
+                      <td className="p-1"><input required type="number" min="0" step="any" value={itm.rate} onChange={(e) => handleRowChange(idx, "rate", e.target.value)} className="w-16 border p-1 rounded text-sm" /></td>
+                      <td className="p-1"><input type="number" min="0" step="any" value={itm.discount} onChange={(e) => handleRowChange(idx, "discount", e.target.value)} className="w-14 border p-1 rounded text-sm" /></td>
                       <td className="p-1 font-medium">{itm.valueSalesExcludingST}</td>
                       <td className="p-1 text-slate-400">{formatTaxRate(itm.taxRate)}</td>
-                      <td className="p-1 text-blue-600 font-bold">{itm.salesTaxApplicable}</td>
-                      <td className="p-1"><input type="number" value={itm.extraTax} onChange={(e) => handleRowChange(idx, "extraTax", e.target.value)} className="w-14 border p-1 rounded text-sm" /></td>
-                      <td className="p-1"><input type="number" value={itm.furtherTax} onChange={(e) => handleRowChange(idx, "furtherTax", e.target.value)} className="w-14 border p-1 rounded text-sm" /></td>
+                      <td className="p-1 text-blue-600 font-bold">{itm.manualTax ? (
+                        <input required type="number" min="0" step="0.01" aria-label={`Sales tax amount for item ${idx + 1}`}
+                          value={itm.salesTaxApplicable} onChange={(e) => handleRowChange(idx, "salesTaxApplicable", e.target.value)} className="w-20 border p-1 rounded text-sm" />
+                      ) : itm.salesTaxApplicable}</td>
+                      <td className="p-1"><input type="number" min="0" step="any" value={itm.extraTax} onChange={(e) => handleRowChange(idx, "extraTax", e.target.value)} className="w-14 border p-1 rounded text-sm" /></td>
+                      <td className="p-1"><input type="number" min="0" step="any" value={itm.furtherTax} onChange={(e) => handleRowChange(idx, "furtherTax", e.target.value)} className="w-14 border p-1 rounded text-sm" /></td>
                       <td className="p-1 font-bold text-slate-900">{itm.totalValues}</td>
                       <td className="p-1 text-center">
                         <button type="button" onClick={() => removeItem(idx)} className="text-red-400 hover:text-red-600 transition p-1">
@@ -646,6 +647,7 @@ import { API_BASE_URL } from "../../lib/api";
               <div className="flex justify-between"><span>Sales Tax:</span><span className="font-bold">PKR {totals.st.toFixed(2)}</span></div>
               <div className="flex justify-between"><span>Extra Tax:</span><span className="font-bold">PKR {totals.et.toFixed(2)}</span></div>
               <div className="flex justify-between"><span>Further Tax:</span><span className="font-bold">PKR {totals.ft.toFixed(2)}</span></div>
+              {totals.fed > 0 && <div className="flex justify-between"><span>FED:</span><span className="font-bold">PKR {totals.fed.toFixed(2)}</span></div>}
               <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-slate-800 text-xl">
                 <span>Grand Total:</span><span className="text-blue-700">PKR {totals.grand.toFixed(2)}</span>
               </div>

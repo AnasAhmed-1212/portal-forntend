@@ -1,5 +1,4 @@
-import { API_BASE_URL } from "../../lib/api";
-import { getFbrReference } from "../../lib/api";
+import { API_BASE_URL, getFbrDate, getFbrReference } from "../../lib/api";
 import SellerAssignmentSelect from "../shared/SellerAssignmentSelect";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -49,12 +48,6 @@ const AddItems = () => {
   // FBR token must come only from assigned seller
   const referenceSellerId = user?.role === "admin" ? item.sellerId : user?.sellerId?._id;
 
-  const getFbrDate = () => {
-    const d = new Date();
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    return `${String(d.getDate()).padStart(2, '0')}-${months[d.getMonth()]}${d.getFullYear()}`;
-  };
-
   // 1. Fetch HS Codes
   useEffect(() => {
     const fetchHsCodes = async () => {
@@ -66,7 +59,7 @@ const AddItems = () => {
         setLoadingHs(true);
         const response = await getFbrReference("v1/itemdesccode", referenceSellerId);
         const apiData = response.data?.data || response.data || [];
-        setHsCodes(apiData.map(code => ({ value: code.hS_CODE, label: `${code.hS_CODE} - ${code.description}` })));
+        setHsCodes(apiData.map(code => ({ value: (code.hS_CODE ?? code.HS_CODE), label: `${(code.hS_CODE ?? code.HS_CODE)} - ${code.description}` })));
       } catch (error) { console.error("HS Code Error:", error); }
       finally { setLoadingHs(false); }
     };
@@ -85,9 +78,9 @@ const AddItems = () => {
         const response = await getFbrReference("v1/transtypecode", referenceSellerId);
         const apiData = response.data?.data || response.data || [];
         setSaleTypeOptions(apiData.map(type => ({ 
-          value: type.transactioN_DESC, 
-          label: type.transactioN_DESC,
-          transId: type.transactioN_TYPE_ID 
+          value: type.transactioN_DESC ?? type.transaction_DESC,
+          label: type.transactioN_DESC ?? type.transaction_DESC,
+          transId: type.transactioN_TYPE_ID ?? type.transaction_TYPE_ID
         })));
       } catch (error) { console.error("Sale Type Error:", error); }
       finally { setLoadingSaleType(false); }
@@ -118,7 +111,7 @@ const AddItems = () => {
       if (!internalSaleTypeId) return;
       try {
         setLoadingTax(true);
-        const response = await getFbrReference(`v2/SaleTypeToRate?date=${getFbrDate()}&transTypeId=${internalSaleTypeId}&originationSupplier=${internalSaleTypeId}`, referenceSellerId);
+        const response = await getFbrReference(`v2/SaleTypeToRate?date=${getFbrDate()}&transTypeId=${internalSaleTypeId}`, referenceSellerId);
         const apiData = response.data?.data || response.data || [];
         setTaxRateOptions(apiData.map(rate => ({ value: rate.ratE_DESC, label: rate.ratE_DESC, rateId: rate.ratE_ID })));
       } catch (error) { console.error("Tax Rate Error:", error); }
@@ -133,9 +126,9 @@ const AddItems = () => {
       if (!selectedRateId) { setSroScheduleOptions([]); return; }
       try {
         setLoadingSro(true);
-        const response = await getFbrReference(`v1/SroSchedule?rate_id=${selectedRateId}&date=${getFbrDate()}&origination_supplier_csv=1`, referenceSellerId);
+        const response = await getFbrReference(`v1/SroSchedule?rate_id=${selectedRateId}&date=${getFbrDate()}`, referenceSellerId);
         const apiData = response.data?.data || response.data || [];
-        setSroScheduleOptions(apiData.map(sro => ({ value: sro.srO_DESC, label: sro.srO_DESC, sroId: sro.srO_ID })));
+        setSroScheduleOptions(apiData.map(sro => ({ value: sro.srO_DESC ?? sro.sro_DESC, label: sro.srO_DESC ?? sro.sro_DESC, sroId: sro.srO_ID ?? sro.sro_ID })));
       } catch (error) { console.error("SRO Schedule Error:", error); }
       finally { setLoadingSro(false); }
     };
@@ -151,7 +144,7 @@ const AddItems = () => {
         const isoDate = new Date().toISOString().split('T')[0];
         const response = await getFbrReference(`v2/SROItem?date=${isoDate}&sro_id=${selectedSroId}`, referenceSellerId);
         const apiData = response.data?.data || response.data || [];
-        setSroItemOptions(apiData.map(si => ({ value: si.srO_ITEM_DESC, label: si.srO_ITEM_DESC })));
+        setSroItemOptions(apiData.map(si => ({ value: si.srO_ITEM_DESC ?? si.sro_ITEM_DESC, label: si.srO_ITEM_DESC ?? si.sro_ITEM_DESC })));
       } catch (error) { console.error("SRO Item Error:", error); }
       finally { setLoadingSroItem(false); }
     };
@@ -166,18 +159,10 @@ const AddItems = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      // HANDLE TAX RATE STRINGIFICATION GENTLY
-      let formattedTaxRate = item.taxRate;
-      
-      // Only remove '%' if it exists and it's not "Exempt"
-      if (formattedTaxRate && formattedTaxRate.includes('%')) {
-        formattedTaxRate = formattedTaxRate.replace('%', '');
-      }
-
       const payload = { 
         ...item, 
         sellingPrice: Number(item.sellingPrice), 
-        taxRate: formattedTaxRate // Now sends "18" or "Exempt" as a String
+        taxRate: item.taxRate.trim()
       };
 
       const response = await axios.post(`${API_BASE_URL}/api/items/add`, payload, {
@@ -244,7 +229,7 @@ const AddItems = () => {
               />
             </div>
             <div>
-              <label className="block font-semibold mb-2 text-sm">Tax Rate (%)</label>
+              <label className="block font-semibold mb-2 text-sm">FBR Tax Rate</label>
               <Select 
                 options={taxRateOptions} 
                 value={taxRateOptions.find(o => o.value === item.taxRate)} 

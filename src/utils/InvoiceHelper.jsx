@@ -9,6 +9,11 @@ import { Button } from "@/components/ui/button";
 
 const requestWithFallback = (requestFactory) => requestFactory(API_BASE_URL);
 
+export const getInvoiceStatus = (invoice) => {
+  if (invoice.fbrPostPending) return "Awaiting FBR confirmation";
+  if (!invoice.isPublished) return "Pending";
+  return invoice.invoiceNumber || invoice.fbrResponse?.invoiceNumber ? "Published" : "Awaiting FBR confirmation";
+};
 
 /* ==============================
    TABLE COLUMNS FOR INVOICE
@@ -60,11 +65,10 @@ export const invoiceColumns = [
   },
 ];
 
-export const InvoiceButtons = ({ _id, isPublished = false, onInvoicePublished }) => {
+export const InvoiceButtons = ({ _id, invoiceStatus, updatedAt, onInvoicePublished }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [invoice, setInvoice] = useState(null);
-  const [status, setStatus] = useState(isPublished ? "Published" : "Pending");
+  const [status, setStatus] = useState(invoiceStatus);
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -73,38 +77,16 @@ export const InvoiceButtons = ({ _id, isPublished = false, onInvoicePublished })
   const editPath = isAdmin ? `/admin-dashboard/invoice/edit/${_id}` : `/seller-dashboard/invoice/edit/${_id}`;
 
   useEffect(() => {
-    setStatus(isPublished ? "Published" : "Pending");
-  }, [isPublished]);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const headers = { Authorization: `Bearer ${localStorage.getItem("token")}` };
-        const response = await requestWithFallback((baseUrl) =>
-          axios.get(`${baseUrl}/api/create/${_id}`, { headers })
-        );
-
-        if (response.data.success) {
-          const fetchedInvoice = response.data.data;
-          setInvoice(fetchedInvoice);
-          setStatus(fetchedInvoice.isPublished ? "Published" : "Pending");
-        }
-      } catch (error) {
-        console.error("Data Load Error:", error);
-      }
-    };
-    fetchData();
-  }, [_id]);
+    setStatus(invoiceStatus);
+  }, [invoiceStatus]);
 
   const handleSubmit = async () => {
-    if (!invoice) return alert("Invoice data not loaded yet!");
-
     setLoading(true);
     try {
       const response = await requestWithFallback((baseUrl) =>
         axios.post(
           `${baseUrl}/api/create/${_id}/publish`,
-          {},
+          { updatedAt },
           {
             headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
           }
@@ -121,14 +103,19 @@ export const InvoiceButtons = ({ _id, isPublished = false, onInvoicePublished })
       }
     } catch (error) {
       const apiError = error.response?.data;
+      if (apiError?.fbrPostPending) setStatus("Awaiting FBR confirmation");
       const fbrResponseText = apiError?.fbrResponse
         ? `\n\nFBR API Response:\n${JSON.stringify(apiError.fbrResponse, null, 2)}`
         : "";
       const payloadText = apiError?.requestPayload
-        ? `\n\nPayload Sent:\n${JSON.stringify(apiError.requestPayload, null, 2)}`
+        ? `\n\n${apiError.phase ? "Payload Sent" : "Invoice Payload"}:\n${JSON.stringify(apiError.requestPayload, null, 2)}`
         : "";
 
-      alert(`${apiError?.error || "Failed to publish invoice."}${fbrResponseText}${payloadText}`);
+      const httpStatus = apiError?.fbrHttpStatus ? `\n\nFBR HTTP status ${apiError.fbrHttpStatus}` : "";
+      if (apiError?.phase === "publish" || apiError?.fbrPostPending || error.response?.status === 409 || !error.response) {
+        onInvoicePublished?.(_id);
+      }
+      alert(`${apiError?.error || "Failed to publish invoice."}${httpStatus}${fbrResponseText}${payloadText}`);
     } finally {
       setLoading(false);
     }
@@ -158,7 +145,7 @@ export const InvoiceButtons = ({ _id, isPublished = false, onInvoicePublished })
 
   return (
     <div className="flex w-full items-center justify-center gap-1 whitespace-nowrap">
-      {status === "Published" && (
+      {status !== "Pending" && (
         <Button
           type="button"
           variant="outline"
@@ -170,7 +157,7 @@ export const InvoiceButtons = ({ _id, isPublished = false, onInvoicePublished })
         </Button>
       )}
 
-      {status !== "Published" && (
+      {status === "Pending" && (
         <Button
           type="button"
           variant="outline"
@@ -182,7 +169,7 @@ export const InvoiceButtons = ({ _id, isPublished = false, onInvoicePublished })
         </Button>
       )}
 
-      <Button
+      {status !== "Awaiting FBR confirmation" && <Button
         type="button"
         variant="destructive"
         size="sm"
@@ -191,9 +178,9 @@ export const InvoiceButtons = ({ _id, isPublished = false, onInvoicePublished })
         title={status === "Published" ? "Try to delete published invoice" : "Delete Invoice"}
       >
         <Trash2 /> {deleting ? "Deleting..." : "Delete"}
-      </Button>
+      </Button>}
 
-      {status !== "Published" && (
+      {status === "Pending" && (
         <Button
           type="button"
           size="sm"
