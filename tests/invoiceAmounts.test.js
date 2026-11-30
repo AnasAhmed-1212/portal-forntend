@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calculateInvoiceLine, formatTaxRate } from "../src/components/invoice/invoiceAmounts.js";
-
+//vercel deploy
 test("percentage tax uses the rounded value sent to FBR", () => {
   const line = calculateInvoiceLine({ quantity: 1, rate: 1.026, taxRate: "18%" });
   assert.equal(line.valueSalesExcludingST, 1.03);
