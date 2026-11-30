@@ -105,7 +105,6 @@ const SandboxPanel = () => {
   const [itemForm, setItemForm] = useState(sandboxScenarios[0].item);
   const [scenarioResults, setScenarioResults] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [buyerLoading, setBuyerLoading] = useState(false);
   const [busyAction, setBusyAction] = useState("");
   const [notice, setNotice] = useState(null);
   const [lastExchange, setLastExchange] = useState(null);
@@ -130,12 +129,6 @@ const SandboxPanel = () => {
 
   const applySeller = useCallback((seller) => {
     setSelectedSellerId(seller._id);
-    setSandboxBuyers([]);
-    setSelectedBuyerId("");
-    setBuyerForm((current) => ({
-      ...emptyBuyer,
-      buyerRegistrationType: current.buyerRegistrationType,
-    }));
     setSellerForm({
       sellerNTNCNIC: seller.sellerNTNCNIC || "",
       sellerBusinessName: seller.sellerBusinessName || "",
@@ -163,62 +156,38 @@ const SandboxPanel = () => {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
     const loadSandbox = async () => {
-      try {
-        const sellerResponse = await axios.get(`${API_BASE_URL}/api/sandbox/sellers`, { headers });
-        const loadedSellers = sellerResponse.data.data || [];
+      const options = { headers, signal: controller.signal };
+      const [sellers, buyers] = await Promise.allSettled([
+        axios.get(`${API_BASE_URL}/api/sandbox/sellers`, options),
+        axios.get(`${API_BASE_URL}/api/sandbox/buyers`, options),
+      ]);
+      if (controller.signal.aborted) return;
+
+      if (sellers.status === "fulfilled") {
+        const loadedSellers = sellers.value.data.data || [];
         setSandboxSellers(loadedSellers);
-        if (loadedSellers[0]) applySeller(loadedSellers[0]);
-      } catch (error) {
-        setNotice({ type: "error", text: responseMessage(error, "Unable to load sandbox") });
-      } finally {
-        setLoading(false);
+        if (loadedSellers.length) applySeller(loadedSellers[0]);
       }
+      if (buyers.status === "fulfilled") {
+        const loadedBuyers = buyers.value.data.data || [];
+        setSandboxBuyers(loadedBuyers);
+        if (loadedBuyers.length) applyBuyer(loadedBuyers[0]);
+      }
+      if (sellers.status === "rejected" || buyers.status === "rejected") {
+        const failures = [sellers, buyers].filter((result) => result.status === "rejected");
+        setNotice({ type: "error", text: failures.map(({ reason }) => responseMessage(reason, "Unable to load sandbox")).join(" ") });
+      }
+      setLoading(false);
     };
     loadSandbox();
-  }, [applySeller, headers]);
-
-  useEffect(() => {
-    let active = true;
-    if (!selectedSellerId) {
-      setSandboxBuyers([]);
-      setSelectedBuyerId("");
-      setBuyerLoading(false);
-      return undefined;
-    }
-
-    const loadBuyers = async () => {
-      setBuyerLoading(true);
-      try {
-        const response = await axios.get(
-          `${API_BASE_URL}/api/sandbox/sellers/${selectedSellerId}/buyers`,
-          { headers }
-        );
-        if (!active) return;
-        const loadedBuyers = response.data.data || [];
-        setSandboxBuyers(loadedBuyers);
-        if (loadedBuyers[0]) applyBuyer(loadedBuyers[0]);
-      } catch (error) {
-        if (active) {
-          setNotice({ type: "error", text: responseMessage(error, "Unable to load sandbox buyers") });
-        }
-      } finally {
-        if (active) setBuyerLoading(false);
-      }
-    };
-
-    loadBuyers();
-    return () => {
-      active = false;
-    };
-  }, [applyBuyer, headers, selectedSellerId]);
+    return () => controller.abort();
+  }, [applyBuyer, applySeller, headers]);
 
   const startNewSeller = () => {
     setSelectedSellerId("");
-    setSandboxBuyers([]);
-    setSelectedBuyerId("");
     setSellerForm(emptySeller);
-    setBuyerForm(emptyBuyer);
     setScenarioResults([]);
     setNotice(null);
     setLastExchange(null);
@@ -289,20 +258,12 @@ const SandboxPanel = () => {
   };
 
   const saveBuyer = async () => {
-    if (!selectedSellerId) {
-      setNotice({ type: "error", text: "Select a sandbox seller before adding a buyer." });
-      return;
-    }
     setBusyAction("buyer-save");
     setNotice(null);
     try {
       const response = selectedBuyerId
         ? await axios.put(`${API_BASE_URL}/api/sandbox/buyers/${selectedBuyerId}`, buyerForm, { headers })
-        : await axios.post(
-          `${API_BASE_URL}/api/sandbox/sellers/${selectedSellerId}/buyers`,
-          buyerForm,
-          { headers }
-        );
+        : await axios.post(`${API_BASE_URL}/api/sandbox/buyers`, buyerForm, { headers });
       const savedBuyer = response.data.data;
       replaceBuyer(savedBuyer);
       applyBuyer(savedBuyer);
@@ -315,7 +276,7 @@ const SandboxPanel = () => {
   };
 
   const deleteBuyer = async () => {
-    if (!selectedBuyerId || !await confirm("Remove this sandbox buyer?")) return;
+    if (!selectedBuyerId || !await confirm("Remove this buyer from the shared Sandbox list?")) return;
     setBusyAction("buyer-delete");
     setNotice(null);
     try {
@@ -335,10 +296,7 @@ const SandboxPanel = () => {
   const selectScenario = (scenario) => {
     setSelectedScenarioId(scenario.id);
     setItemForm(scenario.item);
-    setBuyerForm((current) => ({
-      ...current,
-      buyerRegistrationType: scenario.buyerRegistrationType,
-    }));
+    setBuyerForm((current) => ({ ...current, buyerRegistrationType: scenario.buyerRegistrationType }));
     setNotice(null);
     setLastExchange(null);
   };
@@ -452,12 +410,12 @@ const SandboxPanel = () => {
               <h2 className="font-bold text-slate-900">Sandbox Sellers</h2>
               <p className="text-xs text-slate-500">Separate from portal sellers</p>
             </div>
-            <Button type="button" onClick={startNewSeller} className="rounded-lg bg-blue-600 p-2 text-white hover:bg-blue-700" title="Add sandbox seller"><FaPlus /></Button>
+            <Button type="button" onClick={startNewSeller} disabled={Boolean(busyAction)} className="rounded-lg bg-blue-600 p-2 text-white hover:bg-blue-700" title="Add sandbox seller"><FaPlus /></Button>
           </div>
           <div className="space-y-2">
             {!sandboxSellers.length && <div className="rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">No sandbox sellers yet.</div>}
             {sandboxSellers.map((seller) => (
-              <Button variant="outline" key={seller._id} type="button" onClick={() => applySeller(seller)} className={`h-auto min-w-0 flex-col items-stretch justify-center gap-0 whitespace-normal w-full rounded-xl border p-3 text-left transition ${seller._id === selectedSellerId ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-blue-300"}`}>
+              <Button variant="outline" key={seller._id} type="button" onClick={() => applySeller(seller)} disabled={Boolean(busyAction)} className={`h-auto min-w-0 flex-col items-stretch justify-center gap-0 whitespace-normal w-full rounded-xl border p-3 text-left transition ${seller._id === selectedSellerId ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-blue-300"}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-bold text-slate-800">{seller.sellerBusinessName}</div>
@@ -499,59 +457,60 @@ const SandboxPanel = () => {
         </section>
       </div>
 
+      <section className="grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
+        <aside className="surface-card p-4">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="font-bold text-slate-900">Shared Sandbox Buyers</h2>
+              <p className="text-xs text-slate-500">Available to all sandbox sellers</p>
+            </div>
+            <Button type="button" onClick={startNewBuyer} disabled={Boolean(busyAction)} className="rounded-lg bg-blue-600 p-2 text-white hover:bg-blue-700" title="Add sandbox buyer"><FaPlus /></Button>
+          </div>
+          <div className="space-y-2">
+            {!sandboxBuyers.length && <div className="rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">No sandbox buyers yet.</div>}
+            {sandboxBuyers.map((buyer) => (
+              <Button variant="outline" key={buyer._id} type="button" onClick={() => applyBuyer(buyer)} disabled={Boolean(busyAction)}
+                aria-pressed={buyer._id === selectedBuyerId}
+                className={`h-auto min-w-0 flex-col items-stretch justify-center gap-0 whitespace-normal w-full rounded-xl border p-3 text-left transition ${buyer._id === selectedBuyerId ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-blue-300"}`}>
+                <div className="truncate text-sm font-bold text-slate-800">{buyer.buyerBusinessName}</div>
+                <div className="text-xs text-slate-500">{buyer.buyerNTNCNIC}</div>
+                <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{buyer.buyerRegistrationType}</div>
+              </Button>
+            ))}
+          </div>
+        </aside>
+
+        <div className="surface-card p-5">
+          <div className="mb-4">
+            <h2 className="font-bold text-slate-900">{selectedBuyerId ? "Sandbox Buyer Details" : "Add Sandbox Buyer"}</h2>
+            <p className="text-xs text-slate-500">The selected buyer stays selected when you switch sellers.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Label className="grid gap-1"><span className={labelClass}>Buyer NTN/CNIC</span><Input className={fieldClass} value={buyerForm.buyerNTNCNIC} onChange={(event) => updateBuyer("buyerNTNCNIC", event.target.value)} placeholder="7 or 13 digits" /></Label>
+            <Label className="grid gap-1"><span className={labelClass}>Business Name</span><Input className={fieldClass} value={buyerForm.buyerBusinessName} onChange={(event) => updateBuyer("buyerBusinessName", event.target.value)} /></Label>
+            <Label className="grid gap-1"><span className={labelClass}>Province</span><NativeSelect className={fieldClass} value={buyerForm.buyerProvince} onChange={(event) => updateBuyer("buyerProvince", event.target.value)}>{provinces.map((province) => <option key={province}>{province}</option>)}</NativeSelect></Label>
+            <Label className="grid gap-1"><span className={labelClass}>Registration Type</span><NativeSelect className={fieldClass} value={buyerForm.buyerRegistrationType} onChange={(event) => updateBuyer("buyerRegistrationType", event.target.value)}><option>Registered</option><option>Unregistered</option></NativeSelect></Label>
+            <Label className="grid gap-1"><span className={labelClass}>Address</span><Input className={fieldClass} value={buyerForm.buyerAddress} onChange={(event) => updateBuyer("buyerAddress", event.target.value)} /></Label>
+            <Label className="grid gap-1"><span className={labelClass}>Invoice Reference No</span><Input className={fieldClass} value={buyerForm.invoiceRefNo} onChange={(event) => updateBuyer("invoiceRefNo", event.target.value)} placeholder="Optional" /></Label>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button type="button" onClick={saveBuyer} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50">
+              {busyAction === "buyer-save" ? <FaSpinner className="animate-spin" /> : selectedBuyerId ? <FaSave /> : <FaPlus />}
+              {selectedBuyerId ? "Update Buyer" : "Add Buyer"}
+            </Button>
+            {selectedBuyerId && <Button variant="destructive" type="button" onClick={deleteBuyer} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"><FaTrash /> Remove</Button>}
+          </div>
+        </div>
+      </section>
+
       {!selectedSeller?.isAssigned ? (
-          <section className="rounded-xl border border-amber-200 bg-amber-50 p-8 text-center">
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-8 text-center">
           <FaLock className="mx-auto mb-3 text-2xl text-amber-500" />
           <h2 className="font-bold text-amber-900">Scenarios are locked</h2>
           <p className="mt-1 text-sm text-amber-700">Add or select an assigned sandbox seller to show SN001–SN028.</p>
         </section>
       ) : (
         <>
-          <section className="grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
-            <aside className="surface-card p-4">
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <h2 className="font-bold text-slate-900">Sandbox Buyers</h2>
-                  <p className="text-xs text-slate-500">Saved for {selectedSeller.sellerBusinessName}</p>
-                </div>
-                <Button type="button" onClick={startNewBuyer} className="rounded-lg bg-blue-600 p-2 text-white hover:bg-blue-700" title="Add sandbox buyer"><FaPlus /></Button>
-              </div>
-              <div className="space-y-2">
-                {buyerLoading && <div className="flex items-center justify-center rounded-lg bg-slate-50 p-4 text-sm text-slate-500"><FaSpinner className="mr-2 animate-spin" /> Loading buyers...</div>}
-                {!buyerLoading && !sandboxBuyers.length && <div className="rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">No sandbox buyers yet.</div>}
-                {!buyerLoading && sandboxBuyers.map((buyer) => (
-                  <Button variant="outline" key={buyer._id} type="button" onClick={() => applyBuyer(buyer)} className={`h-auto min-w-0 flex-col items-stretch justify-center gap-0 whitespace-normal w-full rounded-xl border p-3 text-left transition ${buyer._id === selectedBuyerId ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-blue-300"}`}>
-                    <div className="truncate text-sm font-bold text-slate-800">{buyer.buyerBusinessName}</div>
-                    <div className="text-xs text-slate-500">{buyer.buyerNTNCNIC}</div>
-                    <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{buyer.buyerRegistrationType}</div>
-                  </Button>
-                ))}
-              </div>
-            </aside>
-
-            <div className="surface-card p-5">
-              <div className="mb-4">
-                <h2 className="font-bold text-slate-900">{selectedBuyerId ? "Sandbox Buyer Details" : "Add Sandbox Buyer"}</h2>
-                <p className="text-xs text-slate-500">Save the FBR test buyer once, then select it from the list for any scenario.</p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <Label className="grid gap-1"><span className={labelClass}>Buyer NTN/CNIC</span><Input className={fieldClass} value={buyerForm.buyerNTNCNIC} onChange={(event) => updateBuyer("buyerNTNCNIC", event.target.value)} placeholder="7 or 13 digits" /></Label>
-                <Label className="grid gap-1"><span className={labelClass}>Business Name</span><Input className={fieldClass} value={buyerForm.buyerBusinessName} onChange={(event) => updateBuyer("buyerBusinessName", event.target.value)} /></Label>
-                <Label className="grid gap-1"><span className={labelClass}>Province</span><NativeSelect className={fieldClass} value={buyerForm.buyerProvince} onChange={(event) => updateBuyer("buyerProvince", event.target.value)}>{provinces.map((province) => <option key={province}>{province}</option>)}</NativeSelect></Label>
-                <Label className="grid gap-1"><span className={labelClass}>Registration Type</span><NativeSelect className={fieldClass} value={buyerForm.buyerRegistrationType} onChange={(event) => updateBuyer("buyerRegistrationType", event.target.value)}><option>Registered</option><option>Unregistered</option></NativeSelect></Label>
-                <Label className="grid gap-1"><span className={labelClass}>Address</span><Input className={fieldClass} value={buyerForm.buyerAddress} onChange={(event) => updateBuyer("buyerAddress", event.target.value)} /></Label>
-                <Label className="grid gap-1"><span className={labelClass}>Invoice Reference No</span><Input className={fieldClass} value={buyerForm.invoiceRefNo} onChange={(event) => updateBuyer("invoiceRefNo", event.target.value)} placeholder="Optional" /></Label>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <Button type="button" onClick={saveBuyer} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50">
-                  {busyAction === "buyer-save" ? <FaSpinner className="animate-spin" /> : selectedBuyerId ? <FaSave /> : <FaPlus />}
-                  {selectedBuyerId ? "Update Buyer" : "Add Buyer"}
-                </Button>
-                {selectedBuyerId && <Button variant="destructive" type="button" onClick={deleteBuyer} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"><FaTrash /> Remove</Button>}
-              </div>
-            </div>
-          </section>
-
           <section className="surface-card p-5">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -565,7 +524,7 @@ const SandboxPanel = () => {
                 const result = resultByScenario[scenario.id];
                 const isSelected = scenario.id === selectedScenarioId;
                 return (
-                  <Button variant="outline" key={scenario.id} type="button" onClick={() => selectScenario(scenario)} className={`h-auto min-w-0 flex-col items-stretch justify-center gap-0 whitespace-normal rounded-xl border p-4 text-left transition ${isSelected ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 bg-white hover:border-blue-300"}`}>
+                  <Button variant="outline" key={scenario.id} type="button" onClick={() => selectScenario(scenario)} disabled={Boolean(busyAction)} className={`h-auto min-w-0 flex-col items-stretch justify-center gap-0 whitespace-normal rounded-xl border p-4 text-left transition ${isSelected ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 bg-white hover:border-blue-300"}`}>
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <span className="font-bold text-blue-700">{scenario.id}</span>
                       {result?.status === "Cleared" ? <FaCheckCircle className="text-emerald-500" title="Cleared" /> : result?.status === "Failed" ? <FaTimesCircle className="text-red-500" title="Failed" /> : result?.status === "Valid" ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">VALID</span> : <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />}
