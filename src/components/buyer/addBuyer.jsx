@@ -7,7 +7,8 @@ import axios from "axios";
 import Select from "react-select";
 import { FaSave, FaTimes } from "react-icons/fa";
 import { useAuth } from "../../context/authContext";
-//vercel deploy
+//vercel deploy success deployment of
+//vercel
 const AddBuyer = () => {
   const { user } = useAuth();
   const [buyer, setBuyer] = useState({
