@@ -17,7 +17,7 @@ import {
   FaTimesCircle,
   FaTrash,
 } from "react-icons/fa";
-import { sandboxScenarios } from "./sandboxScenarios.js";
+import SandboxInvoiceFields from "./SandboxInvoiceFields";
 
 const provinces = [
   "Punjab",
@@ -46,30 +46,6 @@ const emptyBuyer = {
   invoiceRefNo: "",
 };
 
-const itemFields = [
-  ["hsCode", "HS Code", "text"],
-  ["productDescription", "Product Description", "text"],
-  ["rate", "Rate", "text"],
-  ["uoM", "Unit of Measure", "text"],
-  ["quantity", "Quantity", "number"],
-  ["totalValues", "Total Values", "number"],
-  ["valueSalesExcludingST", "Value Excluding ST", "number"],
-  ["fixedNotifiedValueOrRetailPrice", "Fixed/Retail Price", "number"],
-  ["salesTaxApplicable", "Sales Tax Applicable", "number"],
-  ["salesTaxWithheldAtSource", "ST Withheld at Source", "number"],
-  ["extraTax", "Extra Tax", "number"],
-  ["furtherTax", "Further Tax", "number"],
-  ["fedPayable", "FED Payable", "number"],
-  ["discount", "Discount", "number"],
-  ["sroScheduleNo", "SRO Schedule No", "text"],
-  ["sroItemSerialNo", "SRO Item Serial No", "text"],
-];
-
-const petroleumProductDescriptions = [
-  "H.O.B.C (97 RON) & MS(95 RON)",
-  "Motor Gasoline/ Motor Spirit (92 RON)",
-];
-
 const fieldClass = "form-control";
 const labelClass = "mb-1 block text-xs font-semibold uppercase tracking-wide text-muted-foreground";
 
@@ -96,13 +72,16 @@ const SandboxPanel = () => {
   const { confirm } = useWorkspaceFeedback();
   const [sandboxSellers, setSandboxSellers] = useState([]);
   const [sandboxBuyers, setSandboxBuyers] = useState([]);
-  const scenarios = sandboxScenarios;
+  const [scenarios, setScenarios] = useState([]);
+  const [profiles, setProfiles] = useState({});
+  const [activity, setActivity] = useState("");
+  const [sector, setSector] = useState("");
   const [selectedSellerId, setSelectedSellerId] = useState("");
   const [selectedBuyerId, setSelectedBuyerId] = useState("");
   const [selectedScenarioId, setSelectedScenarioId] = useState("SN001");
   const [sellerForm, setSellerForm] = useState(emptySeller);
   const [buyerForm, setBuyerForm] = useState(emptyBuyer);
-  const [itemForm, setItemForm] = useState(sandboxScenarios[0].item);
+  const [itemForm, setItemForm] = useState({});
   const [scenarioResults, setScenarioResults] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState("");
@@ -118,10 +97,11 @@ const SandboxPanel = () => {
     () => sandboxSellers.find((seller) => seller._id === selectedSellerId) || null,
     [sandboxSellers, selectedSellerId]
   );
-  const selectedScenario = useMemo(
-    () => scenarios.find((scenario) => scenario.id === selectedScenarioId),
-    [scenarios, selectedScenarioId]
-  );
+  const profileScenarios = profiles[activity]?.[sector];
+  const visibleScenarios = profileScenarios ? scenarios.filter(({ id }) => profileScenarios.includes(id)) : scenarios;
+  const selectedScenario = visibleScenarios.find((scenario) => scenario.id === selectedScenarioId);
+  const buyerMismatch = selectedScenario?.buyerRegistrationRequired &&
+    buyerForm.buyerRegistrationType !== selectedScenario.buyerRegistrationType;
   const resultByScenario = useMemo(
     () => Object.fromEntries(scenarioResults.map((result) => [result.scenarioId, result])),
     [scenarioResults]
@@ -159,9 +139,10 @@ const SandboxPanel = () => {
     const controller = new AbortController();
     const loadSandbox = async () => {
       const options = { headers, signal: controller.signal };
-      const [sellers, buyers] = await Promise.allSettled([
+      const [sellers, buyers, catalog] = await Promise.allSettled([
         axios.get(`${API_BASE_URL}/api/sandbox/sellers`, options),
         axios.get(`${API_BASE_URL}/api/sandbox/buyers`, options),
+        axios.get(`${API_BASE_URL}/api/sandbox/scenarios`, options),
       ]);
       if (controller.signal.aborted) return;
 
@@ -170,13 +151,23 @@ const SandboxPanel = () => {
         setSandboxSellers(loadedSellers);
         if (loadedSellers.length) applySeller(loadedSellers[0]);
       }
+      if (catalog.status === "fulfilled") {
+        const loadedScenarios = catalog.value.data.data || [];
+        setScenarios(loadedScenarios);
+        setProfiles(catalog.value.data.profiles || {});
+        if (loadedScenarios.length) {
+          setSelectedScenarioId(loadedScenarios[0].id);
+          setItemForm(loadedScenarios[0].item);
+        }
+      }
       if (buyers.status === "fulfilled") {
         const loadedBuyers = buyers.value.data.data || [];
         setSandboxBuyers(loadedBuyers);
-        if (loadedBuyers.length) applyBuyer(loadedBuyers[0]);
+        const initialBuyer = loadedBuyers.find((buyer) => buyer.buyerRegistrationType === "Registered") || loadedBuyers[0];
+        if (initialBuyer) applyBuyer(initialBuyer);
       }
-      if (sellers.status === "rejected" || buyers.status === "rejected") {
-        const failures = [sellers, buyers].filter((result) => result.status === "rejected");
+      const failures = [sellers, buyers, catalog].filter((result) => result.status === "rejected");
+      if (failures.length) {
         setNotice({ type: "error", text: failures.map(({ reason }) => responseMessage(reason, "Unable to load sandbox")).join(" ") });
       }
       setLoading(false);
@@ -296,7 +287,10 @@ const SandboxPanel = () => {
   const selectScenario = (scenario) => {
     setSelectedScenarioId(scenario.id);
     setItemForm(scenario.item);
-    setBuyerForm((current) => ({ ...current, buyerRegistrationType: scenario.buyerRegistrationType }));
+    if (scenario.buyerRegistrationRequired && buyerForm.buyerRegistrationType !== scenario.buyerRegistrationType) {
+      const matchingBuyer = sandboxBuyers.find((buyer) => buyer.buyerRegistrationType === scenario.buyerRegistrationType);
+      if (matchingBuyer) applyBuyer(matchingBuyer);
+    }
     setNotice(null);
     setLastExchange(null);
   };
@@ -328,15 +322,16 @@ const SandboxPanel = () => {
       ];
       setScenarioResults(nextResults);
       replaceSeller({ ...selectedSeller, scenarioResults: nextResults });
-      setLastExchange({ payload: data.requestPayload, response: data.fbrResponse });
+      setLastExchange({ payload: data.requestPayload, response: data.fbrResponse, status: data.fbrHttpStatus, phase: data.phase });
       setNotice({
         type: "success",
+        section: "scenario",
         text: action === "post" ? `${selectedScenarioId} cleared successfully.` : `${selectedScenarioId} is valid.`,
       });
     } catch (error) {
       const data = error.response?.data;
       if (data?.requestPayload || data?.fbrResponse) {
-        setLastExchange({ payload: data.requestPayload, response: data.fbrResponse });
+        setLastExchange({ payload: data.requestPayload, response: data.fbrResponse, status: data.fbrHttpStatus, phase: data.phase });
       }
       let nextResults = scenarioResults;
       if (data?.status) {
@@ -349,7 +344,11 @@ const SandboxPanel = () => {
       if (data?.status) {
         replaceSeller({ ...selectedSeller, scenarioResults: nextResults });
       }
-      setNotice({ type: "error", text: responseMessage(error, "Sandbox request failed") });
+      setNotice({
+        type: "error",
+        section: "scenario",
+        text: responseMessage(error, "Sandbox request failed"),
+      });
     } finally {
       setBusyAction("");
     }
@@ -397,7 +396,7 @@ const SandboxPanel = () => {
         )}
       </div>
 
-      {notice && (
+      {notice && notice.section !== "scenario" && (
         <div className={`rounded-lg border px-4 py-3 text-sm ${notice.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-700"}`}>
           {notice.text}
         </div>
@@ -423,7 +422,7 @@ const SandboxPanel = () => {
                   </div>
                   {seller.isAssigned ? <FaCheckCircle className="mt-0.5 shrink-0 text-emerald-500" title="Seller assigned" /> : <FaLock className="mt-0.5 shrink-0 text-amber-500" title="Assignment required" />}
                 </div>
-                <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{seller.scenarioResults?.filter((entry) => entry.status === "Cleared").length || 0} / {scenarios.length} cleared</div>
+                <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{seller.scenarioResults?.filter((entry) => entry.status === "Cleared").length || 0} cleared</div>
               </Button>
             ))}
           </div>
@@ -491,7 +490,6 @@ const SandboxPanel = () => {
             <Label className="grid gap-1"><span className={labelClass}>Province</span><NativeSelect className={fieldClass} value={buyerForm.buyerProvince} onChange={(event) => updateBuyer("buyerProvince", event.target.value)}>{provinces.map((province) => <option key={province}>{province}</option>)}</NativeSelect></Label>
             <Label className="grid gap-1"><span className={labelClass}>Registration Type</span><NativeSelect className={fieldClass} value={buyerForm.buyerRegistrationType} onChange={(event) => updateBuyer("buyerRegistrationType", event.target.value)}><option>Registered</option><option>Unregistered</option></NativeSelect></Label>
             <Label className="grid gap-1"><span className={labelClass}>Address</span><Input className={fieldClass} value={buyerForm.buyerAddress} onChange={(event) => updateBuyer("buyerAddress", event.target.value)} /></Label>
-            <Label className="grid gap-1"><span className={labelClass}>Invoice Reference No</span><Input className={fieldClass} value={buyerForm.invoiceRefNo} onChange={(event) => updateBuyer("invoiceRefNo", event.target.value)} placeholder="Optional" /></Label>
           </div>
           <div className="mt-4 flex flex-wrap gap-3">
             <Button type="button" onClick={saveBuyer} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50">
@@ -514,17 +512,57 @@ const SandboxPanel = () => {
           <section className="surface-card p-5">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="font-bold text-slate-900">Select Scenario to Clear</h2>
-                <p className="text-xs text-slate-500">Selecting a card loads its documented payload defaults.</p>
+                <h2 className="font-bold text-slate-900">FBR Sandbox Scenarios</h2>
+                <p className="text-xs text-slate-600">
+                  Filter using the seller’s Business Nature and Sector in IRIS. SN026–SN028 require retailer registration.{" "}
+                  <a
+                    href="https://download1.fbr.gov.pk/Docs/20257301172130815TechnicalDocumentationforDIAPIV1.12.pdf#page=46"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-blue-700 underline"
+                  >
+                    FBR scenario guide
+                  </a>
+                </p>
               </div>
-              <div className="text-sm text-slate-600"><strong>{scenarioResults.filter((result) => result.status === "Cleared").length}</strong> / {scenarios.length} cleared</div>
+              <div className="text-sm text-slate-600"><strong>{visibleScenarios.filter(({ id }) => resultByScenario[id]?.status === "Cleared").length}</strong> / {visibleScenarios.length} cleared in this view</div>
             </div>
+            {Object.keys(profiles).length > 0 && (
+              <div className="mb-4 grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-1">
+                  <Label htmlFor="sandbox-business-nature" className={labelClass}>Business Nature</Label>
+                  <NativeSelect
+                    id="sandbox-business-nature"
+                    className={fieldClass}
+                    value={activity}
+                    onChange={(event) => { setActivity(event.target.value); setSector(""); setNotice(null); setLastExchange(null); }}
+                    disabled={Boolean(busyAction)}
+                  >
+                    <option value="">All business activities</option>
+                    {Object.keys(profiles).map((name) => <option key={name}>{name}</option>)}
+                  </NativeSelect>
+                </div>
+                <div className="grid gap-1">
+                  <Label htmlFor="sandbox-sector" className={labelClass}>Sector</Label>
+                  <NativeSelect
+                    id="sandbox-sector"
+                    className={fieldClass}
+                    value={sector}
+                    onChange={(event) => { setSector(event.target.value); setNotice(null); setLastExchange(null); }}
+                    disabled={!activity || Boolean(busyAction)}
+                  >
+                    <option value="">Choose the seller’s sector</option>
+                    {Object.keys(profiles[activity] || {}).map((name) => <option key={name}>{name}</option>)}
+                  </NativeSelect>
+                </div>
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-              {scenarios.map((scenario) => {
+              {visibleScenarios.map((scenario) => {
                 const result = resultByScenario[scenario.id];
                 const isSelected = scenario.id === selectedScenarioId;
                 return (
-                  <Button variant="outline" key={scenario.id} type="button" onClick={() => selectScenario(scenario)} disabled={Boolean(busyAction)} className={`h-auto min-w-0 flex-col items-stretch justify-center gap-0 whitespace-normal rounded-xl border p-4 text-left transition ${isSelected ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 bg-white hover:border-blue-300"}`}>
+                  <Button variant="outline" key={scenario.id} type="button" aria-pressed={isSelected} onClick={() => selectScenario(scenario)} disabled={Boolean(busyAction)} className={`h-auto min-w-0 flex-col items-stretch justify-center gap-0 whitespace-normal rounded-xl border p-4 text-left transition ${isSelected ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 bg-white hover:border-blue-300"}`}>
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <span className="font-bold text-blue-700">{scenario.id}</span>
                       {result?.status === "Cleared" ? <FaCheckCircle className="text-emerald-500" title="Cleared" /> : result?.status === "Failed" ? <FaTimesCircle className="text-red-500" title="Failed" /> : result?.status === "Valid" ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">VALID</span> : <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />}
@@ -543,53 +581,30 @@ const SandboxPanel = () => {
                 <h2 className="font-bold text-slate-900">Selected: {selectedScenario.id} — {selectedScenario.title}</h2>
                 <p className="text-xs text-slate-500">Review the item before validating or clearing this scenario.</p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {itemFields.map(([field, label, type]) => (
-                  <Label key={field}>
-                    <span className={labelClass}>{label}</span>
-                    <Input
-                      type={type}
-                      step={type === "number" ? "any" : undefined}
-                      list={
-                        field === "productDescription" &&
-                        String(itemForm.saleType || "").trim().toLowerCase() === "petroleum products"
-                          ? "petroleum-product-description-options"
-                          : undefined
-                      }
-                      className={fieldClass}
-                      value={itemForm[field] ?? ""}
-                      onChange={(event) => updateItem(field, event.target.value)}
-                    />
-                  </Label>
-                ))}
-                {String(itemForm.saleType || "").trim().toLowerCase() === "petroleum products" && (
-                  <datalist id="petroleum-product-description-options">
-                    {petroleumProductDescriptions.map((description) => (
-                      <option key={description} value={description} />
-                    ))}
-                  </datalist>
-                )}
-                <Label className="sm:col-span-2 lg:col-span-4"><span className={labelClass}>Sale Type</span><Input className={fieldClass} value={itemForm.saleType || ""} onChange={(event) => updateItem("saleType", event.target.value)} /></Label>
-                {String(itemForm.saleType || "").trim().toLowerCase() === "petroleum products" && (
-                  <Label className="sm:col-span-2 lg:col-span-4">
-                    <span className={labelClass}>Petroleum Levy On</span>
-                    <Input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className={fieldClass}
-                      value={itemForm.petroleumLevyOn ?? 0}
-                      onChange={(event) => updateItem("petroleumLevyOn", event.target.value)}
-                      placeholder="0 means no levy"
-                    />
-                  </Label>
-                )}
-              </div>
+              <SandboxInvoiceFields
+                key={selectedScenario.id}
+                scenario={selectedScenario}
+                item={itemForm}
+                sellerId={selectedSellerId}
+                headers={headers}
+                onChange={updateItem}
+                disabled={Boolean(busyAction)}
+              />
+              {buyerMismatch && (
+                <p className="mt-3 text-sm text-amber-800">
+                  Buyer registration for {selectedScenarioId} must be {selectedScenario.buyerRegistrationType}. Choose a buyer from the shared list.
+                </p>
+              )}
+              {notice?.section === "scenario" && (
+                <div role="status" className={`mt-4 whitespace-pre-line rounded-lg border px-4 py-3 text-sm ${notice.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-700"}`}>
+                  {notice.text}
+                </div>
+              )}
               <div className="mt-5 flex flex-wrap gap-3">
-                <Button variant="outline" type="button" onClick={() => runScenario("validate")} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg border border-blue-600 bg-white px-5 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50">
+                <Button variant="outline" type="button" onClick={() => runScenario("validate")} disabled={Boolean(busyAction) || buyerMismatch} className="inline-flex items-center gap-2 rounded-lg border border-blue-600 bg-white px-5 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50">
                   {busyAction === "validate" ? <FaSpinner className="animate-spin" /> : <FaCheckCircle />} Validate Selected
                 </Button>
-                <Button type="button" onClick={() => runScenario("post")} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
+                <Button type="button" onClick={() => runScenario("post")} disabled={Boolean(busyAction) || buyerMismatch} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
                   {busyAction === "post" ? <FaSpinner className="animate-spin" /> : <FaFlask />} Publish Selected Scenario
                 </Button>
               </div>
@@ -598,7 +613,12 @@ const SandboxPanel = () => {
 
           {lastExchange && (
             <section className="rounded-2xl border border-slate-200 bg-slate-950 p-5 text-slate-100 shadow-sm">
-              <h2 className="mb-3 font-bold">Last FBR Exchange</h2>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-bold">Last FBR Exchange</h2>
+                {lastExchange.status && (
+                  <span className="text-sm text-slate-300">{lastExchange.phase === "post" ? "Publication" : "Validation"} · HTTP {lastExchange.status}</span>
+                )}
+              </div>
               <div className="grid gap-4 xl:grid-cols-2">
                 <div><div className="mb-2 text-xs font-semibold uppercase text-slate-400">Request Payload</div><pre className="max-h-96 overflow-auto rounded-lg bg-slate-900 p-4 text-xs">{JSON.stringify(lastExchange.payload, null, 2)}</pre></div>
                 <div><div className="mb-2 text-xs font-semibold uppercase text-slate-400">FBR Response</div><pre className="max-h-96 overflow-auto rounded-lg bg-slate-900 p-4 text-xs">{JSON.stringify(lastExchange.response, null, 2)}</pre></div>
