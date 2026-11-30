@@ -1,10 +1,14 @@
+import { toast } from "sonner";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { API_BASE_URL, getFbrDate, getFbrReference } from "../../lib/api";
 import { formatTaxRate } from "../invoice/invoiceAmounts.js";
 import SellerAssignmentSelect from "../shared/SellerAssignmentSelect";
 import axios from "axios";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import Select from "react-select";
+import { Combobox } from "@/components/ui/combobox";
 import { FaSave, FaTimes } from "react-icons/fa";
 import { useAuth } from "../../context/authContext.jsx";
 
@@ -74,7 +78,7 @@ const EditItems = () => {
         }
       } catch (error) {
         console.error("Fetch error:", error.response || error);
-        alert(error.response?.data?.error || "Error fetching item");
+        toast.error(error.response?.data?.error || "Error fetching item");
       } finally {
         setLoading(false);
       }
@@ -229,18 +233,7 @@ const EditItems = () => {
     fetchSroItems();
   }, [selectedSroId, referenceSellerId]);
 
-  const customStyles = useMemo(
-    () => ({
-      control: (base) => ({
-        ...base,
-        padding: "4px",
-        borderRadius: "10px",
-        border: "2px solid #cbd5e1",
-        minHeight: "48px",
-      }),
-    }),
-    []
-  );
+
 
   const selectedHsCode = hsCodes.find((o) => o.value === item.hsCode) || (item.hsCode ? { value: item.hsCode, label: item.hsCode } : null);
   const selectedUom = uomOptions.find((o) => o.value === item.unitOfMeasurement) || (item.unitOfMeasurement ? { value: item.unitOfMeasurement, label: item.unitOfMeasurement } : null);
@@ -254,7 +247,7 @@ const EditItems = () => {
 
     const sellingPrice = Number(item.sellingPrice);
     if (!Number.isFinite(sellingPrice) || sellingPrice < 0) {
-      alert("Please enter a valid selling price.");
+      toast.error("Please enter a valid selling price.");
       return;
     }
 
@@ -271,7 +264,7 @@ const EditItems = () => {
     };
 
     if (!payload.itemName || !payload.hsCode || !payload.unitOfMeasurement || !payload.itemSaleType || !payload.taxRate) {
-      alert("Please fill all required fields.");
+      toast.error("Please fill all required fields.");
       return;
     }
 
@@ -282,12 +275,12 @@ const EditItems = () => {
       });
 
       if (response.data.success) {
-        alert("Item updated successfully");
+        toast.success("Item updated successfully");
         navigate(itemsListPath);
       }
     } catch (error) {
       console.error("Update error:", error.response || error);
-      alert(error.response?.data?.error || "Update failed");
+      toast.error(error.response?.data?.error || "Update failed");
     } finally {
       setSaving(false);
     }
@@ -302,7 +295,7 @@ const EditItems = () => {
   }
 
   return (
-    <div className="legacy-form page-shell flex items-center justify-center">
+    <div className="portal-form page-shell flex items-start justify-center">
       <div className="surface-card w-full max-w-4xl p-6 lg:p-10">
         <h3 className="page-heading mb-8">
           Edit Item
@@ -311,31 +304,31 @@ const EditItems = () => {
         <form onSubmit={handleSubmit} className="space-y-6">
           {user?.role === "admin" && <SellerAssignmentSelect value={item.sellerId} onChange={(sellerId) => setItem((prev) => ({ ...prev, sellerId }))} />}
           <div>
-            <label className="block font-semibold mb-2 text-sm">Item Name</label>
-            <input
+            <Label className="block font-semibold mb-2 text-sm">Item Name</Label>
+            <Input
               name="itemName"
               value={item.itemName}
               onChange={(e) => setItem((prev) => ({ ...prev, itemName: e.target.value }))}
               required
-              className="w-full px-4 py-3 border-2 border-slate-300 rounded-lg outline-none focus:border-blue-500"
+              className="h-10"
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
             <div>
-              <label className="block font-semibold mb-2 text-sm">Selling Price</label>
-              <input
+              <Label className="block font-semibold mb-2 text-sm">Selling Price</Label>
+              <Input
                 name="sellingPrice"
                 type="number"
                 value={item.sellingPrice}
                 onChange={(e) => setItem((prev) => ({ ...prev, sellingPrice: e.target.value }))}
                 required
-                className="w-full px-4 py-3 border-2 border-slate-300 rounded-lg outline-none focus:border-blue-500"
+                className="h-10"
               />
             </div>
             <div>
-              <label className="block font-semibold mb-2 text-sm">HS Code</label>
-              <Select
+              <Label className="block font-semibold mb-2 text-sm">HS Code</Label>
+              <Combobox
                 options={hsCodes}
                 value={selectedHsCode}
                 onChange={(opt) =>
@@ -347,28 +340,28 @@ const EditItems = () => {
                 }
                 isLoading={loadingHs}
                 placeholder="Search HS Code..."
-                styles={customStyles}
+
               />
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold mb-2 text-sm">Unit of Measurement (UOM)</label>
-            <Select
+            <Label className="block font-semibold mb-2 text-sm">Unit of Measurement (UOM)</Label>
+            <Combobox
               options={uomOptions}
               value={selectedUom}
               onChange={(opt) => setItem((prev) => ({ ...prev, unitOfMeasurement: opt ? opt.value : "" }))}
               isLoading={loadingUom}
               placeholder="Select UOM"
-              styles={customStyles}
+
               isDisabled={!item.hsCode}
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
             <div>
-              <label className="block font-semibold mb-2 text-sm">Sale Type</label>
-              <Select
+              <Label className="block font-semibold mb-2 text-sm">Sale Type</Label>
+              <Combobox
                 options={saleTypeOptions}
                 value={selectedSaleType}
                 onChange={(opt) => {
@@ -385,13 +378,13 @@ const EditItems = () => {
                 }}
                 isLoading={loadingSaleType}
                 placeholder="Select Sale Type..."
-                styles={customStyles}
-                isSearchable
+
+
               />
             </div>
             <div>
-              <label className="block font-semibold mb-2 text-sm">FBR Tax Rate</label>
-              <Select
+              <Label className="block font-semibold mb-2 text-sm">FBR Tax Rate</Label>
+              <Combobox
                 options={taxRateOptions}
                 value={selectedTaxRate}
                 onChange={(opt) => {
@@ -406,7 +399,7 @@ const EditItems = () => {
                 }}
                 isLoading={loadingTax}
                 placeholder="Select Tax Rate"
-                styles={customStyles}
+
                 isDisabled={!internalSaleTypeId}
               />
             </div>
@@ -414,8 +407,8 @@ const EditItems = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
             <div>
-              <label className="block font-semibold mb-2 text-sm">SRO Schedule</label>
-              <Select
+              <Label className="block font-semibold mb-2 text-sm">SRO Schedule</Label>
+              <Combobox
                 options={sroScheduleOptions}
                 value={selectedSroSchedule}
                 onChange={(opt) => {
@@ -428,39 +421,39 @@ const EditItems = () => {
                 }}
                 isLoading={loadingSro}
                 placeholder="Select SRO Schedule"
-                styles={customStyles}
+
                 isDisabled={!selectedRateId && !item.sroSchedule}
               />
             </div>
             <div>
-              <label className="block font-semibold mb-2 text-sm">SRO Item</label>
-              <Select
+              <Label className="block font-semibold mb-2 text-sm">SRO Item</Label>
+              <Combobox
                 options={sroItemOptions}
                 value={selectedSroItem}
                 onChange={(opt) => setItem((prev) => ({ ...prev, sroItem: opt ? opt.value : "" }))}
                 isLoading={loadingSroItem}
                 placeholder="Select SRO Item"
-                styles={customStyles}
+
                 isDisabled={!selectedSroId && !item.sroItem}
               />
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-4 pt-4">
-            <button
+            <Button
               type="submit"
               disabled={saving}
-              className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 text-white py-3 rounded-lg font-bold text-lg hover:scale-[1.02] transition disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="h-10 px-4 flex-1"
             >
               <FaSave /> {saving ? "Updating..." : "Update Item"}
-            </button>
-            <button
+            </Button>
+            <Button variant="outline"
               type="button"
               onClick={() => navigate(itemsListPath)}
-              className="flex-1 bg-slate-200 text-slate-800 py-3 rounded-lg font-bold text-lg flex items-center justify-center gap-2"
+              className="h-10 px-4 flex-1"
             >
               <FaTimes /> Cancel
-            </button>
+            </Button>
           </div>
         </form>
       </div>

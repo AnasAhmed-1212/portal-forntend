@@ -1,15 +1,19 @@
+import { useWorkspaceFeedback } from "@/components/shared/WorkspaceFeedback";
+import { toast } from "sonner";
 import { API_BASE_URL } from "../../lib/api";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import DataTable from "react-data-table-component";
+import DataTable from "@/components/ui/data-table";
 import axios from "axios";
 import { FaEdit, FaTrash, FaToggleOn, FaToggleOff } from "react-icons/fa";
+import { FileText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import EntityListPage from "../shared/EntityListPage.jsx";
 
 const SellerList = () => {
+  const { confirm } = useWorkspaceFeedback();
   const [sellers, setSellers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filteredSellers, setFilteredSellers] = useState([]);
@@ -40,7 +44,7 @@ const SellerList = () => {
         }
       } catch (error) {
         console.error(error);
-        alert("Error fetching sellers");
+        toast.error("Error fetching sellers");
       } finally {
         setLoading(false);
       }
@@ -71,17 +75,17 @@ const SellerList = () => {
         );
         setSellers(updatedSellers);
         setFilteredSellers(updatedSellers);
-        alert(response.data.message);
+        toast.success(response.data.message);
       }
     } catch (error) {
-      alert(error.response?.data?.error || "Error toggling status");
+      toast.error(error.response?.data?.error || "Error toggling status");
     }
   };
 
   // Delete seller
   const handleDelete = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this seller?")) return;
-    
+    if (!await confirm("Are you sure you want to delete this seller?")) return;
+
     try {
       const response = await axios.delete(
         `${API_BASE_URL}/api/seller/${id}`,
@@ -96,10 +100,10 @@ const SellerList = () => {
         const updatedSellers = sellers.filter((seller) => seller._id !== id);
         setSellers(updatedSellers);
         setFilteredSellers(updatedSellers);
-        alert(response.data.message);
+        toast.success(response.data.message);
       }
     } catch (error) {
-      alert(error.response?.data?.error || "Error deleting seller");
+      toast.error(error.response?.data?.error || "Error deleting seller");
     }
   };
 
@@ -155,6 +159,10 @@ const SellerList = () => {
       name: "Actions",
       cell: (row) => (
         <div className="flex gap-1">
+          <Button asChild variant="ghost" size="icon-sm">
+            <Link to={`/admin-dashboard/invoice?sellerId=${encodeURIComponent(row._id)}`}
+              title="View seller invoices" aria-label={`View invoices for ${row.sellerBusinessName}`}><FileText /></Link>
+          </Button>
           <Button asChild variant="ghost" size="icon-sm"><Link to={`/admin-dashboard/seller/${row._id}`} title="Edit seller"><FaEdit /></Link></Button>
           <Button
             type="button"
@@ -182,7 +190,6 @@ const SellerList = () => {
 
   return (
     <EntityListPage
-      eyebrow="Seller setup"
       title="Seller management"
       description="Manage seller profiles, access status, and FBR token assignments."
       addLabel="Add seller"
@@ -197,8 +204,8 @@ const SellerList = () => {
           columns={columns}
           data={filteredSellers}
           pagination
-          highlightOnHover
-          responsive
+
+
           noDataComponent={<div className="py-8 text-muted-foreground">No sellers found.</div>}
         />
       )}

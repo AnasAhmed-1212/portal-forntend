@@ -1,3 +1,8 @@
+import { useWorkspaceFeedback } from "@/components/shared/WorkspaceFeedback";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { API_BASE_URL } from "../../lib/api";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
@@ -88,6 +93,7 @@ const responseMessage = (error, fallback) => {
 };
 
 const SandboxPanel = () => {
+  const { confirm } = useWorkspaceFeedback();
   const [sandboxSellers, setSandboxSellers] = useState([]);
   const [sandboxBuyers, setSandboxBuyers] = useState([]);
   const scenarios = sandboxScenarios;
@@ -256,7 +262,7 @@ const SandboxPanel = () => {
   };
 
   const deleteSeller = async () => {
-    if (!selectedSellerId || !window.confirm("Remove this sandbox seller and all scenario progress?")) return;
+    if (!selectedSellerId || !await confirm("Remove this sandbox seller and all scenario progress?")) return;
     setBusyAction("delete");
     setNotice(null);
     try {
@@ -309,7 +315,7 @@ const SandboxPanel = () => {
   };
 
   const deleteBuyer = async () => {
-    if (!selectedBuyerId || !window.confirm("Remove this sandbox buyer?")) return;
+    if (!selectedBuyerId || !await confirm("Remove this sandbox buyer?")) return;
     setBusyAction("buyer-delete");
     setNotice(null);
     try {
@@ -392,7 +398,7 @@ const SandboxPanel = () => {
   };
 
   const resetProgress = async () => {
-    if (!selectedSellerId || !window.confirm("Reset all scenario results for this sandbox seller?")) return;
+    if (!selectedSellerId || !await confirm("Reset all scenario results for this sandbox seller?", { action: "Reset progress" })) return;
     setBusyAction("reset");
     setNotice(null);
     try {
@@ -417,7 +423,7 @@ const SandboxPanel = () => {
   }
 
   return (
-    <div className="legacy-form page-shell page-container space-y-6">
+    <div className="portal-form page-shell page-container space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
           <div className="rounded-xl bg-blue-100 p-3 text-blue-700"><FaFlask /></div>
@@ -427,9 +433,9 @@ const SandboxPanel = () => {
           </div>
         </div>
         {selectedSeller?.isAssigned && (
-          <button type="button" onClick={resetProgress} disabled={Boolean(busyAction)} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+          <Button variant="outline" type="button" onClick={resetProgress} disabled={Boolean(busyAction)} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
             <FaRedo /> Reset Progress
-          </button>
+          </Button>
         )}
       </div>
 
@@ -446,12 +452,12 @@ const SandboxPanel = () => {
               <h2 className="font-bold text-slate-900">Sandbox Sellers</h2>
               <p className="text-xs text-slate-500">Separate from portal sellers</p>
             </div>
-            <button type="button" onClick={startNewSeller} className="rounded-lg bg-blue-600 p-2 text-white hover:bg-blue-700" title="Add sandbox seller"><FaPlus /></button>
+            <Button type="button" onClick={startNewSeller} className="rounded-lg bg-blue-600 p-2 text-white hover:bg-blue-700" title="Add sandbox seller"><FaPlus /></Button>
           </div>
           <div className="space-y-2">
             {!sandboxSellers.length && <div className="rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">No sandbox sellers yet.</div>}
             {sandboxSellers.map((seller) => (
-              <button key={seller._id} type="button" onClick={() => applySeller(seller)} className={`w-full rounded-xl border p-3 text-left transition ${seller._id === selectedSellerId ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-blue-300"}`}>
+              <Button variant="outline" key={seller._id} type="button" onClick={() => applySeller(seller)} className={`h-auto min-w-0 flex-col items-stretch justify-center gap-0 whitespace-normal w-full rounded-xl border p-3 text-left transition ${seller._id === selectedSellerId ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-blue-300"}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-bold text-slate-800">{seller.sellerBusinessName}</div>
@@ -460,7 +466,7 @@ const SandboxPanel = () => {
                   {seller.isAssigned ? <FaCheckCircle className="mt-0.5 shrink-0 text-emerald-500" title="Seller assigned" /> : <FaLock className="mt-0.5 shrink-0 text-amber-500" title="Assignment required" />}
                 </div>
                 <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{seller.scenarioResults?.filter((entry) => entry.status === "Cleared").length || 0} / {scenarios.length} cleared</div>
-              </button>
+              </Button>
             ))}
           </div>
         </aside>
@@ -474,21 +480,21 @@ const SandboxPanel = () => {
             {selectedSeller?.isAssigned && <span className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700"><FaCheckCircle /> Assigned</span>}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label><span className={labelClass}>Seller NTN/CNIC</span><input className={fieldClass} value={sellerForm.sellerNTNCNIC} onChange={(event) => updateSeller("sellerNTNCNIC", event.target.value)} placeholder="7 or 13 digits" /></label>
-            <label><span className={labelClass}>Business Name</span><input className={fieldClass} value={sellerForm.sellerBusinessName} onChange={(event) => updateSeller("sellerBusinessName", event.target.value)} /></label>
-            <label><span className={labelClass}>Province</span><select className={fieldClass} value={sellerForm.sellerProvince} onChange={(event) => updateSeller("sellerProvince", event.target.value)}>{provinces.map((province) => <option key={province}>{province}</option>)}</select></label>
-            <label><span className={labelClass}>Address</span><input className={fieldClass} value={sellerForm.sellerAddress} onChange={(event) => updateSeller("sellerAddress", event.target.value)} /></label>
-            <label className="sm:col-span-2">
+            <Label className="grid gap-1"><span className={labelClass}>Seller NTN/CNIC</span><Input className={fieldClass} value={sellerForm.sellerNTNCNIC} onChange={(event) => updateSeller("sellerNTNCNIC", event.target.value)} placeholder="7 or 13 digits" /></Label>
+            <Label className="grid gap-1"><span className={labelClass}>Business Name</span><Input className={fieldClass} value={sellerForm.sellerBusinessName} onChange={(event) => updateSeller("sellerBusinessName", event.target.value)} /></Label>
+            <Label className="grid gap-1"><span className={labelClass}>Province</span><NativeSelect className={fieldClass} value={sellerForm.sellerProvince} onChange={(event) => updateSeller("sellerProvince", event.target.value)}>{provinces.map((province) => <option key={province}>{province}</option>)}</NativeSelect></Label>
+            <Label className="grid gap-1"><span className={labelClass}>Address</span><Input className={fieldClass} value={sellerForm.sellerAddress} onChange={(event) => updateSeller("sellerAddress", event.target.value)} /></Label>
+            <Label className="sm:col-span-2">
               <span className={labelClass}>FBR Sandbox API Token</span>
-              <input type="password" className={fieldClass} value={sellerForm.sandboxToken} onChange={(event) => updateSeller("sandboxToken", event.target.value)} placeholder={selectedSeller?.hasSandboxToken ? "Leave blank to keep the saved token" : "Paste seller sandbox token"} autoComplete="new-password" />
-            </label>
+              <Input type="password" className={fieldClass} value={sellerForm.sandboxToken} onChange={(event) => updateSeller("sandboxToken", event.target.value)} placeholder={selectedSeller?.hasSandboxToken ? "Leave blank to keep the saved token" : "Paste seller sandbox token"} autoComplete="new-password" />
+            </Label>
           </div>
           <div className="mt-4 flex flex-wrap gap-3">
-            <button type="button" onClick={assignSeller} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50">
+            <Button type="button" onClick={assignSeller} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50">
               {busyAction === "assign" ? <FaSpinner className="animate-spin" /> : selectedSellerId ? <FaSave /> : <FaCheckCircle />}
               {selectedSellerId ? "Update Seller Assignment" : "Assign & Add Seller"}
-            </button>
-            {selectedSellerId && <button type="button" onClick={deleteSeller} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"><FaTrash /> Remove</button>}
+            </Button>
+            {selectedSellerId && <Button variant="destructive" type="button" onClick={deleteSeller} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"><FaTrash /> Remove</Button>}
           </div>
         </section>
       </div>
@@ -508,17 +514,17 @@ const SandboxPanel = () => {
                   <h2 className="font-bold text-slate-900">Sandbox Buyers</h2>
                   <p className="text-xs text-slate-500">Saved for {selectedSeller.sellerBusinessName}</p>
                 </div>
-                <button type="button" onClick={startNewBuyer} className="rounded-lg bg-blue-600 p-2 text-white hover:bg-blue-700" title="Add sandbox buyer"><FaPlus /></button>
+                <Button type="button" onClick={startNewBuyer} className="rounded-lg bg-blue-600 p-2 text-white hover:bg-blue-700" title="Add sandbox buyer"><FaPlus /></Button>
               </div>
               <div className="space-y-2">
                 {buyerLoading && <div className="flex items-center justify-center rounded-lg bg-slate-50 p-4 text-sm text-slate-500"><FaSpinner className="mr-2 animate-spin" /> Loading buyers...</div>}
                 {!buyerLoading && !sandboxBuyers.length && <div className="rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">No sandbox buyers yet.</div>}
                 {!buyerLoading && sandboxBuyers.map((buyer) => (
-                  <button key={buyer._id} type="button" onClick={() => applyBuyer(buyer)} className={`w-full rounded-xl border p-3 text-left transition ${buyer._id === selectedBuyerId ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-blue-300"}`}>
+                  <Button variant="outline" key={buyer._id} type="button" onClick={() => applyBuyer(buyer)} className={`h-auto min-w-0 flex-col items-stretch justify-center gap-0 whitespace-normal w-full rounded-xl border p-3 text-left transition ${buyer._id === selectedBuyerId ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-blue-300"}`}>
                     <div className="truncate text-sm font-bold text-slate-800">{buyer.buyerBusinessName}</div>
                     <div className="text-xs text-slate-500">{buyer.buyerNTNCNIC}</div>
                     <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{buyer.buyerRegistrationType}</div>
-                  </button>
+                  </Button>
                 ))}
               </div>
             </aside>
@@ -529,19 +535,19 @@ const SandboxPanel = () => {
                 <p className="text-xs text-slate-500">Save the FBR test buyer once, then select it from the list for any scenario.</p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <label><span className={labelClass}>Buyer NTN/CNIC</span><input className={fieldClass} value={buyerForm.buyerNTNCNIC} onChange={(event) => updateBuyer("buyerNTNCNIC", event.target.value)} placeholder="7 or 13 digits" /></label>
-                <label><span className={labelClass}>Business Name</span><input className={fieldClass} value={buyerForm.buyerBusinessName} onChange={(event) => updateBuyer("buyerBusinessName", event.target.value)} /></label>
-                <label><span className={labelClass}>Province</span><select className={fieldClass} value={buyerForm.buyerProvince} onChange={(event) => updateBuyer("buyerProvince", event.target.value)}>{provinces.map((province) => <option key={province}>{province}</option>)}</select></label>
-                <label><span className={labelClass}>Registration Type</span><select className={fieldClass} value={buyerForm.buyerRegistrationType} onChange={(event) => updateBuyer("buyerRegistrationType", event.target.value)}><option>Registered</option><option>Unregistered</option></select></label>
-                <label><span className={labelClass}>Address</span><input className={fieldClass} value={buyerForm.buyerAddress} onChange={(event) => updateBuyer("buyerAddress", event.target.value)} /></label>
-                <label><span className={labelClass}>Invoice Reference No</span><input className={fieldClass} value={buyerForm.invoiceRefNo} onChange={(event) => updateBuyer("invoiceRefNo", event.target.value)} placeholder="Optional" /></label>
+                <Label className="grid gap-1"><span className={labelClass}>Buyer NTN/CNIC</span><Input className={fieldClass} value={buyerForm.buyerNTNCNIC} onChange={(event) => updateBuyer("buyerNTNCNIC", event.target.value)} placeholder="7 or 13 digits" /></Label>
+                <Label className="grid gap-1"><span className={labelClass}>Business Name</span><Input className={fieldClass} value={buyerForm.buyerBusinessName} onChange={(event) => updateBuyer("buyerBusinessName", event.target.value)} /></Label>
+                <Label className="grid gap-1"><span className={labelClass}>Province</span><NativeSelect className={fieldClass} value={buyerForm.buyerProvince} onChange={(event) => updateBuyer("buyerProvince", event.target.value)}>{provinces.map((province) => <option key={province}>{province}</option>)}</NativeSelect></Label>
+                <Label className="grid gap-1"><span className={labelClass}>Registration Type</span><NativeSelect className={fieldClass} value={buyerForm.buyerRegistrationType} onChange={(event) => updateBuyer("buyerRegistrationType", event.target.value)}><option>Registered</option><option>Unregistered</option></NativeSelect></Label>
+                <Label className="grid gap-1"><span className={labelClass}>Address</span><Input className={fieldClass} value={buyerForm.buyerAddress} onChange={(event) => updateBuyer("buyerAddress", event.target.value)} /></Label>
+                <Label className="grid gap-1"><span className={labelClass}>Invoice Reference No</span><Input className={fieldClass} value={buyerForm.invoiceRefNo} onChange={(event) => updateBuyer("invoiceRefNo", event.target.value)} placeholder="Optional" /></Label>
               </div>
               <div className="mt-4 flex flex-wrap gap-3">
-                <button type="button" onClick={saveBuyer} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50">
+                <Button type="button" onClick={saveBuyer} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50">
                   {busyAction === "buyer-save" ? <FaSpinner className="animate-spin" /> : selectedBuyerId ? <FaSave /> : <FaPlus />}
                   {selectedBuyerId ? "Update Buyer" : "Add Buyer"}
-                </button>
-                {selectedBuyerId && <button type="button" onClick={deleteBuyer} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"><FaTrash /> Remove</button>}
+                </Button>
+                {selectedBuyerId && <Button variant="destructive" type="button" onClick={deleteBuyer} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"><FaTrash /> Remove</Button>}
               </div>
             </div>
           </section>
@@ -559,14 +565,14 @@ const SandboxPanel = () => {
                 const result = resultByScenario[scenario.id];
                 const isSelected = scenario.id === selectedScenarioId;
                 return (
-                  <button key={scenario.id} type="button" onClick={() => selectScenario(scenario)} className={`rounded-xl border p-4 text-left transition ${isSelected ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 bg-white hover:border-blue-300"}`}>
+                  <Button variant="outline" key={scenario.id} type="button" onClick={() => selectScenario(scenario)} className={`h-auto min-w-0 flex-col items-stretch justify-center gap-0 whitespace-normal rounded-xl border p-4 text-left transition ${isSelected ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 bg-white hover:border-blue-300"}`}>
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <span className="font-bold text-blue-700">{scenario.id}</span>
                       {result?.status === "Cleared" ? <FaCheckCircle className="text-emerald-500" title="Cleared" /> : result?.status === "Failed" ? <FaTimesCircle className="text-red-500" title="Failed" /> : result?.status === "Valid" ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">VALID</span> : <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />}
                     </div>
                     <div className="text-sm font-semibold text-slate-800">{scenario.title}</div>
                     <div className="mt-1 line-clamp-2 text-xs text-slate-500">{scenario.description}</div>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -580,9 +586,9 @@ const SandboxPanel = () => {
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {itemFields.map(([field, label, type]) => (
-                  <label key={field}>
+                  <Label key={field}>
                     <span className={labelClass}>{label}</span>
-                    <input
+                    <Input
                       type={type}
                       step={type === "number" ? "any" : undefined}
                       list={
@@ -595,7 +601,7 @@ const SandboxPanel = () => {
                       value={itemForm[field] ?? ""}
                       onChange={(event) => updateItem(field, event.target.value)}
                     />
-                  </label>
+                  </Label>
                 ))}
                 {String(itemForm.saleType || "").trim().toLowerCase() === "petroleum products" && (
                   <datalist id="petroleum-product-description-options">
@@ -604,11 +610,11 @@ const SandboxPanel = () => {
                     ))}
                   </datalist>
                 )}
-                <label className="sm:col-span-2 lg:col-span-4"><span className={labelClass}>Sale Type</span><input className={fieldClass} value={itemForm.saleType || ""} onChange={(event) => updateItem("saleType", event.target.value)} /></label>
+                <Label className="sm:col-span-2 lg:col-span-4"><span className={labelClass}>Sale Type</span><Input className={fieldClass} value={itemForm.saleType || ""} onChange={(event) => updateItem("saleType", event.target.value)} /></Label>
                 {String(itemForm.saleType || "").trim().toLowerCase() === "petroleum products" && (
-                  <label className="sm:col-span-2 lg:col-span-4">
+                  <Label className="sm:col-span-2 lg:col-span-4">
                     <span className={labelClass}>Petroleum Levy On</span>
-                    <input
+                    <Input
                       type="number"
                       min="0"
                       step="any"
@@ -617,16 +623,16 @@ const SandboxPanel = () => {
                       onChange={(event) => updateItem("petroleumLevyOn", event.target.value)}
                       placeholder="0 means no levy"
                     />
-                  </label>
+                  </Label>
                 )}
               </div>
               <div className="mt-5 flex flex-wrap gap-3">
-                <button type="button" onClick={() => runScenario("validate")} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg border border-blue-600 bg-white px-5 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50">
+                <Button variant="outline" type="button" onClick={() => runScenario("validate")} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg border border-blue-600 bg-white px-5 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50">
                   {busyAction === "validate" ? <FaSpinner className="animate-spin" /> : <FaCheckCircle />} Validate Selected
-                </button>
-                <button type="button" onClick={() => runScenario("post")} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
+                </Button>
+                <Button type="button" onClick={() => runScenario("post")} disabled={Boolean(busyAction)} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
                   {busyAction === "post" ? <FaSpinner className="animate-spin" /> : <FaFlask />} Publish Selected Scenario
-                </button>
+                </Button>
               </div>
             </section>
           )}

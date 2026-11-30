@@ -1,9 +1,13 @@
+import { toast } from "sonner";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { API_BASE_URL, getFbrDate, getFbrReference } from "../../lib/api";
 import SellerAssignmentSelect from "../shared/SellerAssignmentSelect";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import Select from "react-select";
+import { Combobox } from "@/components/ui/combobox";
 import { FaSave, FaTimes } from "react-icons/fa";
 import { useAuth } from "../../context/authContext";
 
@@ -15,10 +19,10 @@ const AddItems = () => {
     sellingPrice: "",
     hsCode: "",
     unitOfMeasurement: "",
-    itemSaleType: "", 
-    taxRate: "", 
-    sroSchedule: "", 
-    sroItem: "", 
+    itemSaleType: "",
+    taxRate: "",
+    sroSchedule: "",
+    sroItem: "",
   });
 
   const [internalSaleTypeId, setInternalSaleTypeId] = useState(null);
@@ -31,7 +35,7 @@ const AddItems = () => {
   const [taxRateOptions, setTaxRateOptions] = useState([]);
   const [sroScheduleOptions, setSroScheduleOptions] = useState([]);
   const [sroItemOptions, setSroItemOptions] = useState([]);
-  
+
   const [loadingHs, setLoadingHs] = useState(false);
   const [loadingUom, setLoadingUom] = useState(false);
   const [loadingSaleType, setLoadingSaleType] = useState(false);
@@ -40,11 +44,11 @@ const AddItems = () => {
   const [loadingSroItem, setLoadingSroItem] = useState(false);
 
   const navigate = useNavigate();
-  
+
   // Determine navigation path based on user role
   const isAdmin = user?.role === "admin";
   const itemsListPath = isAdmin ? "/admin-dashboard/items" : "/seller-dashboard/items";
-  
+
   // FBR token must come only from assigned seller
   const referenceSellerId = user?.role === "admin" ? item.sellerId : user?.sellerId?._id;
 
@@ -77,7 +81,7 @@ const AddItems = () => {
         setLoadingSaleType(true);
         const response = await getFbrReference("v1/transtypecode", referenceSellerId);
         const apiData = response.data?.data || response.data || [];
-        setSaleTypeOptions(apiData.map(type => ({ 
+        setSaleTypeOptions(apiData.map(type => ({
           value: type.transactioN_DESC ?? type.transaction_DESC,
           label: type.transactioN_DESC ?? type.transaction_DESC,
           transId: type.transactioN_TYPE_ID ?? type.transaction_TYPE_ID
@@ -159,9 +163,9 @@ const AddItems = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const payload = { 
-        ...item, 
-        sellingPrice: Number(item.sellingPrice), 
+      const payload = {
+        ...item,
+        sellingPrice: Number(item.sellingPrice),
         taxRate: item.taxRate.trim()
       };
 
@@ -169,120 +173,120 @@ const AddItems = () => {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
       });
 
-      if (response.data.success) { 
-        alert("Item added successfully"); 
-        navigate(itemsListPath); 
+      if (response.data.success) {
+        toast.success("Item added successfully");
+        navigate(itemsListPath);
       }
-    } catch (error) { 
-      alert(error.response?.data?.error || "Submission failed. Please check if backend expects a Number."); 
+    } catch (error) {
+      toast.error(error.response?.data?.error || "Submission failed. Please check if backend expects a Number.");
     }
   };
 
-  const customStyles = {
-    control: (base) => ({ ...base, padding: "4px", borderRadius: "10px", border: "2px solid #cbd5e1", minHeight: "48px" }),
-  };
+
 
   return (
-    <div className="legacy-form page-shell flex items-center justify-center">
+    <div className="portal-form page-shell flex items-start justify-center">
       <div className="surface-card w-full max-w-4xl p-6 lg:p-10">
         <h3 className="page-heading mb-8">Add Item</h3>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {user?.role === "admin" && <SellerAssignmentSelect value={item.sellerId} onChange={(sellerId) => setItem((prev) => ({ ...prev, sellerId }))} />}
           <div>
-            <label className="block font-semibold mb-2 text-sm">Item Name</label>
-            <input name="itemName" value={item.itemName} onChange={handleChange} required className="w-full px-4 py-3 border-2 border-slate-300 rounded-lg outline-none focus:border-blue-500" />
+            <Label className="block font-semibold mb-2 text-sm">Item Name</Label>
+            <Input name="itemName" value={item.itemName} onChange={handleChange} required className="h-10" />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
             <div>
-              <label className="block font-semibold mb-2 text-sm">Selling Price</label>
-              <input name="sellingPrice" type="number" value={item.sellingPrice} onChange={handleChange} required className="w-full px-4 py-3 border-2 border-slate-300 rounded-lg outline-none focus:border-blue-500" />
+              <Label className="block font-semibold mb-2 text-sm">Selling Price</Label>
+              <Input name="sellingPrice" type="number" value={item.sellingPrice} onChange={handleChange} required className="h-10" />
             </div>
             <div>
-              <label className="block font-semibold mb-2 text-sm">HS Code</label>
-              <Select options={hsCodes} onChange={(opt) => setItem({ ...item, hsCode: opt ? opt.value : "" })} isLoading={loadingHs} placeholder="Search HS Code..." styles={customStyles} />
+              <Label className="block font-semibold mb-2 text-sm">HS Code</Label>
+              <Combobox options={hsCodes} value={hsCodes.find((option) => option.value === item.hsCode)}
+                onChange={(opt) => setItem({ ...item, hsCode: opt?.value || "" })}
+                isLoading={loadingHs} placeholder="Search HS Code…" />
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold mb-2 text-sm">Unit of Measurement (UOM)</label>
-            <Select options={uomOptions} value={uomOptions.find(o => o.value === item.unitOfMeasurement)} onChange={(opt) => setItem({ ...item, unitOfMeasurement: opt ? opt.value : "" })} isLoading={loadingUom} placeholder="Select UOM" styles={customStyles} isDisabled={!item.hsCode} />
+            <Label className="block font-semibold mb-2 text-sm">Unit of Measurement (UOM)</Label>
+            <Combobox options={uomOptions} value={uomOptions.find(o => o.value === item.unitOfMeasurement)} onChange={(opt) => setItem({ ...item, unitOfMeasurement: opt ? opt.value : "" })} isLoading={loadingUom} placeholder="Select UOM"  isDisabled={!item.hsCode} />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
             <div>
-              <label className="block font-semibold mb-2 text-sm">Sale Type</label>
-              <Select 
-                options={saleTypeOptions} 
+              <Label className="block font-semibold mb-2 text-sm">Sale Type</Label>
+              <Combobox
+                options={saleTypeOptions}
                 value={saleTypeOptions.find(o => o.value === item.itemSaleType)}
                 onChange={(opt) => {
                   setItem({ ...item, itemSaleType: opt ? opt.value : "", taxRate: "", sroSchedule: "", sroItem: "" });
                   setInternalSaleTypeId(opt ? opt.transId : null);
-                  setSelectedRateId(null); 
+                  setSelectedRateId(null);
                   setSelectedSroId(null);
-                }} 
-                isLoading={loadingSaleType} 
-                placeholder="Select Sale Type..." 
-                styles={customStyles} 
-                isSearchable 
+                }}
+                isLoading={loadingSaleType}
+                placeholder="Select Sale Type..."
+
+
               />
             </div>
             <div>
-              <label className="block font-semibold mb-2 text-sm">FBR Tax Rate</label>
-              <Select 
-                options={taxRateOptions} 
-                value={taxRateOptions.find(o => o.value === item.taxRate)} 
+              <Label className="block font-semibold mb-2 text-sm">FBR Tax Rate</Label>
+              <Combobox
+                options={taxRateOptions}
+                value={taxRateOptions.find(o => o.value === item.taxRate)}
                 onChange={(opt) => {
                   setItem({ ...item, taxRate: opt ? opt.value : "", sroSchedule: "", sroItem: "" });
-                  setSelectedRateId(opt ? opt.rateId : null); 
+                  setSelectedRateId(opt ? opt.rateId : null);
                   setSelectedSroId(null);
-                }} 
-                isLoading={loadingTax} 
-                placeholder="Select Tax Rate" 
-                styles={customStyles} 
-                isDisabled={!internalSaleTypeId} 
+                }}
+                isLoading={loadingTax}
+                placeholder="Select Tax Rate"
+
+                isDisabled={!internalSaleTypeId}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
             <div>
-              <label className="block font-semibold mb-2 text-sm">SRO Schedule</label>
-              <Select 
-                options={sroScheduleOptions} 
-                value={sroScheduleOptions.find(o => o.value === item.sroSchedule)} 
+              <Label className="block font-semibold mb-2 text-sm">SRO Schedule</Label>
+              <Combobox
+                options={sroScheduleOptions}
+                value={sroScheduleOptions.find(o => o.value === item.sroSchedule)}
                 onChange={(opt) => {
                   setItem({ ...item, sroSchedule: opt ? opt.value : "", sroItem: "" });
                   setSelectedSroId(opt ? opt.sroId : null);
-                }} 
-                isLoading={loadingSro} 
-                placeholder="Select SRO Schedule" 
-                styles={customStyles} 
-                isDisabled={!selectedRateId} 
+                }}
+                isLoading={loadingSro}
+                placeholder="Select SRO Schedule"
+
+                isDisabled={!selectedRateId}
               />
             </div>
             <div>
-              <label className="block font-semibold mb-2 text-sm">SRO Item</label>
-              <Select 
-                options={sroItemOptions} 
-                value={sroItemOptions.find(o => o.value === item.sroItem)} 
-                onChange={(opt) => setItem({ ...item, sroItem: opt ? opt.value : "" })} 
-                isLoading={loadingSroItem} 
-                placeholder="Select SRO Item" 
-                styles={customStyles} 
-                isDisabled={!selectedSroId} 
+              <Label className="block font-semibold mb-2 text-sm">SRO Item</Label>
+              <Combobox
+                options={sroItemOptions}
+                value={sroItemOptions.find(o => o.value === item.sroItem)}
+                onChange={(opt) => setItem({ ...item, sroItem: opt ? opt.value : "" })}
+                isLoading={loadingSroItem}
+                placeholder="Select SRO Item"
+
+                isDisabled={!selectedSroId}
               />
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-4 pt-4">
-            <button type="submit" className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 text-white py-3 rounded-lg font-bold text-lg hover:scale-[1.02] transition flex items-center justify-center gap-2">
+            <Button type="submit" className="h-10 px-4 flex-1">
               <FaSave /> Add Item
-            </button>
-            <button type="button" onClick={() => navigate(itemsListPath)} className="flex-1 bg-slate-200 text-slate-800 py-3 rounded-lg font-bold text-lg flex items-center justify-center gap-2">
+            </Button>
+            <Button variant="outline" type="button" onClick={() => navigate(itemsListPath)} className="h-10 px-4 flex-1">
               <FaTimes /> Cancel
-            </button>
+            </Button>
           </div>
         </form>
       </div>

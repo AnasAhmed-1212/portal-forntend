@@ -3,9 +3,12 @@ import axios from "axios";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/authContext";
-import { Eye, Pencil, Send, Trash2 } from "lucide-react";
+import { Ellipsis, Eye, Pencil, Send, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useWorkspaceFeedback } from "@/components/shared/WorkspaceFeedback";
+import { toast } from "sonner";
 
 const requestWithFallback = (requestFactory) => requestFactory(API_BASE_URL);
 
@@ -18,18 +21,26 @@ export const getInvoiceStatus = (invoice) => {
 /* ==============================
    TABLE COLUMNS FOR INVOICE
 ================================ */
+const sellerColumn = {
+  name: "Seller",
+  selector: (row) => row.sellerBusinessName,
+  sortable: true,
+  cell: (row) => <span className="block max-w-42 truncate" title={row.sellerBusinessName}>{row.sellerBusinessName || "—"}</span>,
+};
+
 export const invoiceColumns = [
-  { name: "S.NO", selector: (row) => row.sno, width: "70px" },
+  { name: "No.", selector: (row) => row.sno, width: "54px" },
   {
     name: "QR",
-    width: "100px",
+    width: "72px",
     cell: (row) => {
       const qrData = row.qrValue || row.invoiceNumber || row.invoicesId;
       const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=64x64&data=${encodeURIComponent(qrData)}`;
-      return <img src={qrUrl} alt="Invoice QR" className="w-14 h-14 rounded border border-slate-200 p-0.5 bg-white" />;
+      return <img src={qrUrl} alt="Invoice QR" loading="lazy" width="44" height="44" className="size-11 rounded border bg-white p-0.5" />;
     },
   },
-  { name: "Invoice ID", selector: (row) => row.invoicesId, sortable: true },
+  { name: "Invoice ID", selector: (row) => row.invoicesId, sortable: true,
+    cell: (row) => <span className="block max-w-33 truncate" title={row.invoicesId}>{row.invoicesId}</span> },
   {
     name: "Invoice Number",
     selector: (row) => row.invoiceNumber,
@@ -41,7 +52,8 @@ export const invoiceColumns = [
       </span>
     ),
   },
-  { name: "Buyer", selector: (row) => row.buyerBusinessName, sortable: true },
+  { name: "Buyer", selector: (row) => row.buyerBusinessName, sortable: true,
+    cell: (row) => <span className="block max-w-42 truncate" title={row.buyerBusinessName}>{row.buyerBusinessName}</span> },
   { name: "Date", selector: (row) => row.invoiceDate, sortable: true },
   {
     name: "Status",
@@ -55,17 +67,20 @@ export const invoiceColumns = [
   { name: "Scenario", selector: (row) => row.scenarioId },
   { name: "Amount", selector: (row) => row.amount, right: true },
   {
-    name: "Action",
+    name: "Actions",
     cell: (row) => row.action,
-    center: true,
-    width: "220px",
-    minWidth: "220px",
-    allowOverflow: true,
-    ignoreRowClick: true,
+    right: true,
+    width: "140px",
+    pin: "right",
   },
 ];
 
+export const adminInvoiceColumns = [
+  ...invoiceColumns.slice(0, 4), sellerColumn, ...invoiceColumns.slice(4),
+];
+
 export const InvoiceButtons = ({ _id, invoiceStatus, updatedAt, onInvoicePublished }) => {
+  const { confirm, showDetails } = useWorkspaceFeedback();
   const navigate = useNavigate();
   const { user } = useAuth();
   const [status, setStatus] = useState(invoiceStatus);
@@ -99,7 +114,8 @@ export const InvoiceButtons = ({ _id, invoiceStatus, updatedAt, onInvoicePublish
           onInvoicePublished(_id);
         }
         const responseText = JSON.stringify(response.data.fbrResponse || {}, null, 2);
-        alert(`${response.data.message || "Invoice published successfully"}\n\nFBR API Response:\n${responseText}`);
+        showDetails({ title: "Invoice published", message: response.data.message || "FBR accepted the invoice.",
+          text: `FBR API Response\n${responseText}` });
       }
     } catch (error) {
       const apiError = error.response?.data;
@@ -115,14 +131,15 @@ export const InvoiceButtons = ({ _id, invoiceStatus, updatedAt, onInvoicePublish
       if (apiError?.phase === "publish" || apiError?.fbrPostPending || error.response?.status === 409 || !error.response) {
         onInvoicePublished?.(_id);
       }
-      alert(`${apiError?.error || "Failed to publish invoice."}${httpStatus}${fbrResponseText}${payloadText}`);
+      showDetails({ title: "Invoice publication failed", message: `${apiError?.error || "Failed to publish invoice."}${httpStatus}`,
+        text: `${fbrResponseText}${payloadText}`.trim() });
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async () => {
-    const confirmDelete = window.confirm("Are you sure you want to delete this invoice?");
+    const confirmDelete = await confirm("Are you sure you want to delete this invoice?");
     if (!confirmDelete) return;
 
     setDeleting(true);
@@ -137,14 +154,14 @@ export const InvoiceButtons = ({ _id, invoiceStatus, updatedAt, onInvoicePublish
         onInvoicePublished(_id);
       }
     } catch (error) {
-      alert(error.response?.data?.error || error.response?.data?.message || `Delete failed (${error.response?.status || "network error"})`);
+      toast.error(error.response?.data?.error || error.response?.data?.message || `Delete failed (${error.response?.status || "network error"})`);
     } finally {
       setDeleting(false);
     }
   };
 
   return (
-    <div className="flex w-full items-center justify-center gap-1 whitespace-nowrap">
+    <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
       {status !== "Pending" && (
         <Button
           type="button"
@@ -160,35 +177,23 @@ export const InvoiceButtons = ({ _id, invoiceStatus, updatedAt, onInvoicePublish
       {status === "Pending" && (
         <Button
           type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => navigate(editPath)}
-          title="Edit Invoice"
-        >
-          <Pencil /> Edit
-        </Button>
-      )}
-
-      {status !== "Awaiting FBR confirmation" && <Button
-        type="button"
-        variant="destructive"
-        size="sm"
-        onClick={handleDelete}
-        disabled={deleting}
-        title={status === "Published" ? "Try to delete published invoice" : "Delete Invoice"}
-      >
-        <Trash2 /> {deleting ? "Deleting..." : "Delete"}
-      </Button>}
-
-      {status === "Pending" && (
-        <Button
-          type="button"
           size="sm"
           onClick={handleSubmit}
           disabled={loading || deleting}
         >
-          <Send /> {loading ? "Publishing..." : "Publish"}
+          <Send /> {loading ? "Sending…" : "Publish"}
         </Button>
+      )}
+      {status !== "Awaiting FBR confirmation" && (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="More invoice actions" disabled={loading || deleting}><Ellipsis /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {status === "Pending" && <DropdownMenuItem onSelect={() => navigate(editPath)}><Pencil /> Edit invoice</DropdownMenuItem>}
+            <DropdownMenuItem variant="destructive" onSelect={handleDelete}><Trash2 /> Delete invoice</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </div>
   );

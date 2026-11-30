@@ -1,9 +1,15 @@
+import { toast } from "sonner";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { API_BASE_URL } from "../../lib/api";
   import { calculateInvoiceLine, formatTaxRate, isThirdSchedule, roundMoney } from "./invoiceAmounts.js";
   import React, { useState, useEffect, useMemo } from "react";
   import { useNavigate, useParams } from "react-router-dom";
   import axios from "axios";
-  import Select from "react-select";
+  import { Combobox } from "@/components/ui/combobox";
   import { FaPlus, FaTrash, FaSave } from "react-icons/fa";
   import { useAuth } from "../../context/authContext";
 
@@ -97,24 +103,7 @@ import { API_BASE_URL } from "../../lib/api";
       [scopedItems]
     );
 
-    const descriptionSelectStyles = useMemo(
-      () => ({
-        container: (base) => ({ ...base, minWidth: 170 }),
-        control: (base) => ({
-          ...base,
-          minHeight: 36,
-          height: 36,
-          borderColor: "#cbd5e1",
-          boxShadow: "none",
-        }),
-        valueContainer: (base) => ({ ...base, padding: "0 8px", height: 36 }),
-        input: (base) => ({ ...base, margin: 0, padding: 0 }),
-        indicatorsContainer: (base) => ({ ...base, height: 36 }),
-        menuPortal: (base) => ({ ...base, zIndex: 9999 }),
-        menu: (base) => ({ ...base, zIndex: 9999 }),
-      }),
-      []
-    );
+
 
     useEffect(() => {
       const fetchData = async () => {
@@ -337,12 +326,12 @@ import { API_BASE_URL } from "../../lib/api";
 
     const handleSubmit = async (e) => {
       e.preventDefault();
-      if (!seller || !invoice.buyerId) return alert("Missing Seller or Buyer info");
-      if (!seller.isActive) return alert("Selected seller is inactive. Please activate seller first.");
+      if (!seller || !invoice.buyerId) return toast.error("Missing Seller or Buyer info");
+      if (!seller.isActive) return toast.error("Selected seller is inactive. Please activate seller first.");
 
-      if (!selectedBuyer) return alert("Selected buyer is invalid for this seller.");
+      if (!selectedBuyer) return toast.error("Selected buyer is invalid for this seller.");
       if (invoice.invoiceType !== "Sale Invoice" && !invoice.invoiceRefNo.trim()) {
-        return alert("Enter the original FBR invoice number.");
+        return toast.error("Enter the original FBR invoice number.");
       }
       const lineAmounts = invoice.items.map(calculateInvoiceLine);
       for (const [index, item] of invoice.items.entries()) {
@@ -350,12 +339,12 @@ import { API_BASE_URL } from "../../lib/api";
         const amounts = lineAmounts[index];
         if (!/^\d{4}\.\d{4}$/.test(item.hsCode) || !item.uoM.trim() ||
           !item.productDescription.trim() || !item.itemSaleType.trim() || !formatTaxRate(item.taxRate)) {
-          return alert(`${line}: Select an item with a description, HS code, unit, sale type and FBR rate.`);
+          return toast.error(`${line}: Select an item with a description, HS code, unit, sale type and FBR rate.`);
         }
-        if (amounts.valueSalesExcludingST < 0) return alert(`${line}: Discount exceeds the line value.`);
-        if (amounts.manualTax && amounts.salesTaxApplicable === "") return alert(`${line}: Enter the sales tax amount for this rate.`);
+        if (amounts.valueSalesExcludingST < 0) return toast.error(`${line}: Discount exceeds the line value.`);
+        if (amounts.manualTax && amounts.salesTaxApplicable === "") return toast.error(`${line}: Enter the sales tax amount for this rate.`);
         if (isThirdSchedule(item.itemSaleType) && !(Number(item.fixedNotifiedValueOrRetailPrice) > 0)) {
-          return alert(`${line}: Enter the fixed notified value or retail price.`);
+          return toast.error(`${line}: Enter the fixed notified value or retail price.`);
         }
       }
 
@@ -408,17 +397,17 @@ import { API_BASE_URL } from "../../lib/api";
           await axios.put(`${API_BASE_URL}/api/create/${id}`, localPayload, {
             headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
           });
-          alert("Invoice updated successfully");
+          toast.success("Invoice updated successfully");
         } else {
           await axios.post(`${API_BASE_URL}/api/create/items`, localPayload, {
             headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
           });
-          alert("Invoice saved successfully");
+          toast.success("Invoice saved successfully");
         }
         navigate(invoiceListPath);
       } catch (err) {
         console.error("Payload Error:", err.response?.data || err.message);
-        alert(`Error: ${err.response?.data?.error || err.response?.data?.message || "Check console for details"}`);
+        toast.error(`Error: ${err.response?.data?.error || err.response?.data?.message || "Check console for details"}`);
       }
     };
 
@@ -431,7 +420,7 @@ import { API_BASE_URL } from "../../lib/api";
     }
 
     return (
-      <div className="legacy-form page-shell">
+      <div className="portal-form page-shell">
         <form onSubmit={handleSubmit} className="surface-card mx-auto max-w-7xl overflow-hidden">
           <div className="p-4 lg:p-6 border-b border-slate-100 bg-slate-50/50">
             <h2 className="text-xl lg:text-2xl font-bold text-slate-800 flex items-center gap-2">
@@ -442,19 +431,18 @@ import { API_BASE_URL } from "../../lib/api";
           <div className="p-4 lg:p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Invoice Type</label>
-                <select name="invoiceType" value={invoice.invoiceType} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm">
+                <Label htmlFor="invoice-type" className="mb-1 text-xs font-medium text-muted-foreground">Invoice type</Label>
+                <NativeSelect id="invoice-type" name="invoiceType" value={invoice.invoiceType} onChange={handleInvoiceChange}>
                   <option>Sale Invoice</option>
                   <option>Debit Note</option>
                   {invoice.invoiceType === "Credit Note" && <option>Credit Note</option>}
-                </select>
+                </NativeSelect>
               </div>
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Buyer</label>
+                <Label htmlFor="invoice-buyer" className="mb-1 text-xs font-medium text-muted-foreground">Buyer</Label>
                 <div className="mt-1 space-y-2">
-                  <select
+                  <NativeSelect id="invoice-buyer"
                     required
-                    className="w-full p-2 lg:p-3 border border-slate-300 rounded-lg text-sm"
                     value={invoice.buyerId}
                     onChange={(e) => handleBuyerChange(e.target.value)}
                   >
@@ -464,7 +452,7 @@ import { API_BASE_URL } from "../../lib/api";
                         {b.buyerName}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
 
                   <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                     <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">Buyer NTN</span>
@@ -478,18 +466,18 @@ import { API_BASE_URL } from "../../lib/api";
 
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Invoice Date</label>
-                <input required type="date" name="invoiceDate" value={invoice.invoiceDate} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm" />
+                <Label className="text-xs font-bold text-slate-500 uppercase">Invoice Date</Label>
+                <Input required type="date" name="invoiceDate" value={invoice.invoiceDate} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm" />
               </div>
               {invoice.invoiceType !== "Sale Invoice" && <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Original FBR Invoice Number</label>
-                <input required type="text" name="invoiceRefNo" value={invoice.invoiceRefNo} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm" />
+                <Label className="text-xs font-bold text-slate-500 uppercase">Original FBR Invoice Number</Label>
+                <Input required type="text" name="invoiceRefNo" value={invoice.invoiceRefNo} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm" />
               </div>}
               {isPetroleumItem(invoice.items[activeItemIndex]) && <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">
+                <Label className="text-xs font-bold text-slate-500 uppercase">
                   Petroleum Levy On (Item {activeItemIndex + 1})
-                </label>
-                <input
+                </Label>
+                <Input
                   type="number"
                   min="0"
                   step="any"
@@ -504,10 +492,10 @@ import { API_BASE_URL } from "../../lib/api";
 
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">
+                <Label className="text-xs font-bold text-slate-500 uppercase">
                   Product Description (Item {activeItemIndex + 1})
-                </label>
-                <input
+                </Label>
+                <Input
                   type="text"
                   list="product-description-options"
                   required
@@ -524,10 +512,9 @@ import { API_BASE_URL } from "../../lib/api";
               </div>
               {isAdmin && (
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Select Seller (FBR Token)</label>
-                  <select
+                  <Label htmlFor="invoice-seller" className="mb-1 text-xs font-medium text-muted-foreground">Seller</Label>
+                  <NativeSelect id="invoice-seller"
                     required={isAdmin}
-                    className="w-full mt-1 p-2 lg:p-3 border border-slate-300 rounded-lg text-sm"
                     value={selectedSellerId}
                     onChange={(e) => {
                       setSelectedSellerId(e.target.value);
@@ -540,7 +527,7 @@ import { API_BASE_URL } from "../../lib/api";
                         {s.sellerBusinessName} {s.isActive ? "" : "(Inactive)"}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
               )}
             </div>
@@ -549,9 +536,9 @@ import { API_BASE_URL } from "../../lib/api";
           <div className="p-4 lg:p-6 border-t border-slate-100">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
               <h3 className="font-bold text-slate-700 text-lg">Item Details</h3>
-              <button type="button" onClick={addNewItem} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold shadow-sm hover:bg-blue-700 transition flex items-center gap-2">
+              <Button type="button" onClick={addNewItem} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold shadow-sm hover:bg-blue-700 transition flex items-center gap-2">
                 <FaPlus /> Add Item
-              </button> 
+              </Button>
             </div>
 
             <fieldset className="mb-4 grid gap-3 sm:grid-cols-3">
@@ -561,42 +548,42 @@ import { API_BASE_URL } from "../../lib/api";
                 ["salesTaxWithheldAtSource", "Sales tax withheld at source"],
                 ["fedPayable", "FED payable"],
               ].map(([field, label]) => (
-                <label key={field} className="text-xs font-medium text-slate-600">
+                <Label key={field} className="grid gap-1 text-xs font-medium text-muted-foreground">
                   {label}
-                  <input type="number" min="0" step="0.01" value={invoice.items[activeItemIndex]?.[field] ?? ""}
+                  <Input type="number" min="0" step="0.01" value={invoice.items[activeItemIndex]?.[field] ?? ""}
                     onChange={(event) => handleRowChange(activeItemIndex, field, event.target.value)}
                     className="mt-1 block w-full rounded border p-2 text-sm" />
-                </label>
+                </Label>
               ))}
             </fieldset>
             <div className="overflow-x-auto border border-slate-200 rounded-lg">
-              <table className="w-full text-left text-[11px] min-w-[900px]">
-                <thead className="bg-slate-50 text-slate-600 border-b">
-                  <tr>
-                    <th className="p-2">Description</th>
-                    <th className="p-2">HS code</th>
-                    <th className="p-2">UoM</th>
-                    <th className="p-2">Qty</th>
-                    <th className="p-2">Price</th>
-                    <th className="p-2">Discount</th>
-                    <th className="p-2">Val (Excl ST)</th>
-                    <th className="p-2">ST (%)</th>
-                    <th className="p-2">ST Amt</th>
-                    <th className="p-2">Extra</th>
-                    <th className="p-2">Further</th>
-                    <th className="p-2">Total</th>
-                    <th className="p-2 text-center">Del</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
+              <Table className="w-full text-left text-[11px] min-w-[900px]">
+                <TableHeader className="bg-slate-50 text-slate-600 border-b">
+                  <TableRow>
+                    <TableHead className="p-2">Description</TableHead>
+                    <TableHead className="p-2">HS code</TableHead>
+                    <TableHead className="p-2">UoM</TableHead>
+                    <TableHead className="p-2">Qty</TableHead>
+                    <TableHead className="p-2">Price</TableHead>
+                    <TableHead className="p-2">Discount</TableHead>
+                    <TableHead className="p-2">Val (Excl ST)</TableHead>
+                    <TableHead className="p-2">ST (%)</TableHead>
+                    <TableHead className="p-2">ST Amt</TableHead>
+                    <TableHead className="p-2">Extra</TableHead>
+                    <TableHead className="p-2">Further</TableHead>
+                    <TableHead className="p-2">Total</TableHead>
+                    <TableHead className="p-2 text-center">Del</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y">
                   {invoice.items.map((itm, idx) => (
-                    <tr
+                    <TableRow
                       key={idx}
                       onClick={() => setActiveItemIndex(idx)}
                       className={activeItemIndex === idx ? "bg-blue-50" : "hover:bg-slate-50"}
                     >
-                      <td className="p-1 w-40">
-                        <Select
+                      <TableCell className="p-1 w-40">
+                        <Combobox
                           options={itemOptions}
                           value={
                             itemOptions.find((opt) => opt.value === itm.itemId) ||
@@ -607,37 +594,37 @@ import { API_BASE_URL } from "../../lib/api";
                           onChange={(opt) => handleItemSelect(idx, opt)}
                           placeholder="Select..."
                           isClearable
-                          isSearchable
+
                           className="text-xs"
-                          styles={descriptionSelectStyles}
-                          menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-                          menuPosition="fixed"
+
+
+
                           noOptionsMessage={() => "No items found"}
                         />
-                      </td>
-                      <td className="p-1 text-slate-500">{itm.hsCode}</td>
-                      <td className="p-1 text-slate-500">{itm.uoM}</td>
-                      <td className="p-1"><input required type="number" min="0" step="any" value={itm.quantity} onChange={(e) => handleRowChange(idx, "quantity", e.target.value)} className="w-14 border p-1 rounded text-sm" /></td>
-                      <td className="p-1"><input required type="number" min="0" step="any" value={itm.rate} onChange={(e) => handleRowChange(idx, "rate", e.target.value)} className="w-16 border p-1 rounded text-sm" /></td>
-                      <td className="p-1"><input type="number" min="0" step="any" value={itm.discount} onChange={(e) => handleRowChange(idx, "discount", e.target.value)} className="w-14 border p-1 rounded text-sm" /></td>
-                      <td className="p-1 font-medium">{itm.valueSalesExcludingST}</td>
-                      <td className="p-1 text-slate-400">{formatTaxRate(itm.taxRate)}</td>
-                      <td className="p-1 text-blue-600 font-bold">{itm.manualTax ? (
-                        <input required type="number" min="0" step="0.01" aria-label={`Sales tax amount for item ${idx + 1}`}
+                      </TableCell>
+                      <TableCell className="p-1 text-slate-500">{itm.hsCode}</TableCell>
+                      <TableCell className="p-1 text-slate-500">{itm.uoM}</TableCell>
+                      <TableCell className="p-1"><Input required type="number" min="0" step="any" value={itm.quantity} onChange={(e) => handleRowChange(idx, "quantity", e.target.value)} className="w-14 border p-1 rounded text-sm" /></TableCell>
+                      <TableCell className="p-1"><Input required type="number" min="0" step="any" value={itm.rate} onChange={(e) => handleRowChange(idx, "rate", e.target.value)} className="w-16 border p-1 rounded text-sm" /></TableCell>
+                      <TableCell className="p-1"><Input type="number" min="0" step="any" value={itm.discount} onChange={(e) => handleRowChange(idx, "discount", e.target.value)} className="w-14 border p-1 rounded text-sm" /></TableCell>
+                      <TableCell className="p-1 font-medium">{itm.valueSalesExcludingST}</TableCell>
+                      <TableCell className="p-1 text-slate-400">{formatTaxRate(itm.taxRate)}</TableCell>
+                      <TableCell className="p-1 text-blue-600 font-bold">{itm.manualTax ? (
+                        <Input required type="number" min="0" step="0.01" aria-label={`Sales tax amount for item ${idx + 1}`}
                           value={itm.salesTaxApplicable} onChange={(e) => handleRowChange(idx, "salesTaxApplicable", e.target.value)} className="w-20 border p-1 rounded text-sm" />
-                      ) : itm.salesTaxApplicable}</td>
-                      <td className="p-1"><input type="number" min="0" step="any" value={itm.extraTax} onChange={(e) => handleRowChange(idx, "extraTax", e.target.value)} className="w-14 border p-1 rounded text-sm" /></td>
-                      <td className="p-1"><input type="number" min="0" step="any" value={itm.furtherTax} onChange={(e) => handleRowChange(idx, "furtherTax", e.target.value)} className="w-14 border p-1 rounded text-sm" /></td>
-                      <td className="p-1 font-bold text-slate-900">{itm.totalValues}</td>
-                      <td className="p-1 text-center">
-                        <button type="button" onClick={() => removeItem(idx)} className="text-red-400 hover:text-red-600 transition p-1">
+                      ) : itm.salesTaxApplicable}</TableCell>
+                      <TableCell className="p-1"><Input type="number" min="0" step="any" value={itm.extraTax} onChange={(e) => handleRowChange(idx, "extraTax", e.target.value)} className="w-14 border p-1 rounded text-sm" /></TableCell>
+                      <TableCell className="p-1"><Input type="number" min="0" step="any" value={itm.furtherTax} onChange={(e) => handleRowChange(idx, "furtherTax", e.target.value)} className="w-14 border p-1 rounded text-sm" /></TableCell>
+                      <TableCell className="p-1 font-bold text-slate-900">{itm.totalValues}</TableCell>
+                      <TableCell className="p-1 text-center">
+                        <Button variant="destructive" type="button" onClick={() => removeItem(idx)} className="text-red-400 hover:text-red-600 transition p-1">
                           <FaTrash />
-                        </button>
-                      </td>
-                    </tr>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
 
@@ -651,9 +638,9 @@ import { API_BASE_URL } from "../../lib/api";
               <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-slate-800 text-xl">
                 <span>Grand Total:</span><span className="text-blue-700">PKR {totals.grand.toFixed(2)}</span>
               </div>
-              <button type="submit" className="w-full mt-4 py-3 bg-blue-700 text-white rounded-lg font-bold shadow-lg hover:bg-blue-800 transition flex items-center justify-center gap-2">
+              <Button type="submit" className="h-10 px-4">
                 <FaSave /> {isEditMode ? "Update Invoice" : "Save Invoice"}
-              </button>
+              </Button>
             </div>
           </div>
         </form>

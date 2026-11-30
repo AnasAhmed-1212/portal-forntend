@@ -1,10 +1,16 @@
+import { toast } from "sonner";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
 import { API_BASE_URL } from "../../lib/api";
 import { getFbrReference } from "../../lib/api";
 import SellerAssignmentSelect from "../shared/SellerAssignmentSelect";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import Select from "react-select";
+import { Combobox } from "@/components/ui/combobox";
 import { FaSave, FaTimes } from "react-icons/fa";
 import { useAuth } from "../../context/authContext";
 
@@ -24,14 +30,14 @@ const AddBuyer = () => {
   const [isLoadingProvinces, setIsLoadingProvinces] = useState(false);
 
   const navigate = useNavigate();
-  
+
   // Determine navigation path based on user role
   const isAdmin = user?.role === "admin";
   const buyerListPath = isAdmin ? "/admin-dashboard/buyer/add/" : "/seller-dashboard/buyer/add/";
-  
+
   // FBR token must come only from assigned seller
   const referenceSellerId = user?.role === "admin" ? buyer.sellerId : user?.sellerId?._id;
-  
+
   useEffect(() => {
     const fetchProvinces = async () => {
       if (!referenceSellerId) {
@@ -44,7 +50,7 @@ const AddBuyer = () => {
 
         // FIXED: Added more robust data checking for FBR API response
         const apiData = response.data?.data || response.data || [];
-        const formatted = Array.isArray(apiData) 
+        const formatted = Array.isArray(apiData)
           ? apiData.map((p) => ({
               value: p.stateProvinceDesc,
               label: p.stateProvinceDesc,
@@ -79,138 +85,125 @@ const AddBuyer = () => {
         }
       );
 
-      // FIXED: Navigate to list or success page, or reset form 
+      // FIXED: Navigate to list or success page, or reset form
       if (response.data.success || response.status === 201 || response.status === 200) {
-        alert("Buyer added Successfully");
-        navigate(buyerListPath); 
+        toast.success("Buyer added Successfully");
+        navigate(buyerListPath);
       }
     } catch (error) {
-      alert(error.response?.data?.error || "Something went wrong while saving.");
+      toast.error(error.response?.data?.error || "Something went wrong while saving.");
     }
   };
 
-  const customSelectStyles = {
-    control: (provided, state) => ({
-      ...provided,
-      padding: "2px",
-      borderRadius: "8px",
-      border: state.isFocused ? "2px solid #3b82f6" : "2px solid #cbd5e1",
-      backgroundColor: "#f8fafc",
-      boxShadow: "none",
-      "&:hover": { border: "#3b82f6" },
-    }),
-  };
+
 
   return (
-    <div className="legacy-form page-shell flex items-center justify-center">
+    <div className="portal-form page-shell flex items-start justify-center">
       <div className="surface-card w-full max-w-2xl p-6 lg:p-8">
-        
-        <div className="mb-6 text-center">
+
+        <div className="mb-6 border-b pb-5">
           <h3 className="page-heading mb-1">
             Add Buyer
           </h3>
           <p className="text-slate-600">Create a new buyer profile</p>
-          <div className="h-1 w-12 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full mx-auto mt-3"></div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
           {user?.role === "admin" && <SellerAssignmentSelect value={buyer.sellerId} onChange={(sellerId) => setBuyer((prev) => ({ ...prev, sellerId }))} />}
           {/* Buyer Name */}
           <div>
-            <label className="block text-gray-700 font-medium mb-1">Buyer Name</label>
-            <input
+            <Label className="block text-gray-700 font-medium mb-1">Buyer Name</Label>
+            <Input
               name="buyerName"
               type="text"
               value={buyer.buyerName}
               onChange={handleChange}
               placeholder="Enter buyer name"
               required
-              className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 transition duration-200"
+              className="h-10"
             />
           </div>
 
           {/* FIXED: changed name="buyerName" to name="buyerBusinessName" */}
           <div>
-            <label className="block text-gray-700 font-medium mb-1">Buyer Business Name</label>
-            <input
+            <Label className="block text-gray-700 font-medium mb-1">Buyer Business Name</Label>
+            <Input
               name="buyerBusinessName"
               type="text"
               value={buyer.buyerBusinessName}
               onChange={handleChange}
               placeholder="Enter buyer business name"
               required
-              className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 transition duration-200"
+              className="h-10"
             />
           </div>
 
           <div>
-            <label className="block text-gray-700 font-medium mb-1">NTN/CNIC {buyer.registrationType === "Unregistered" ? "(Optional)" : "(Required for registered buyers)"}</label>
-            <input
+            <Label className="block text-gray-700 font-medium mb-1">NTN/CNIC {buyer.registrationType === "Unregistered" ? "(Optional)" : "(Required for registered buyers)"}</Label>
+            <Input
               name="ntnNumber"
               type="text"
               value={buyer.ntnNumber || ""}
               onChange={handleChange}
               placeholder="e.g. 1234567-8"
               required={buyer.registrationType === "Registered"}
-              className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 transition duration-200"
+              className="h-10"
             />
           </div>
 
           <div>
-            <label className="block text-gray-700 font-medium mb-1">Address</label>
-            <textarea
+            <Label className="block text-gray-700 font-medium mb-1">Address</Label>
+            <Textarea
               name="address"
               rows="2"
               value={buyer.address}
               onChange={handleChange}
               placeholder="Enter full address"
               required
-              className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 transition duration-200"
+              className="min-h-24 resize-y"
             />
           </div>
 
           <div>
-            <label className="block text-gray-700 font-medium mb-1">Province</label>
-            <Select
+            <Label className="block text-gray-700 font-medium mb-1">Province</Label>
+            <Combobox
               options={provinceOptions}
               isLoading={isLoadingProvinces}
               placeholder="Search or select province..."
-              styles={customSelectStyles}
-              // FIXED: logic ensures state update works correctly with react-select
               onChange={(opt) => setBuyer({ ...buyer, province: opt ? opt.value : "" })}
               value={provinceOptions.find((o) => o.value === buyer.province) || null}
             />
           </div>
 
           <div>
-            <label className="block text-gray-700 font-medium mb-1">Registration Type</label>
-            <select
+            <Label className="block text-gray-700 font-medium mb-1">Registration Type</Label>
+            <NativeSelect
               name="registrationType"
               value={buyer.registrationType}
               onChange={handleChange}
               required
-              className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-blue-500 transition duration-200 cursor-pointer"
+              className="h-10"
             >
               <option value="">Select Type</option>
               <option value="Registered">Registered</option>
               <option value="Unregistered">Unregistered</option>
-            </select>
+            </NativeSelect>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-4 pt-4">
-            <button
+            <Button
               type="submit"
-              className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 text-white py-3 rounded-lg font-bold text-lg hover:shadow-lg hover:scale-[1.02] transform transition duration-200 active:scale-95 flex items-center justify-center gap-2"
+              className="h-10 px-4 flex-1"
             >
               <FaSave /> Add Buyer
-            </button>
-            <button
+            </Button>
+            <Button variant="outline"
               type="button"
               onClick={() => navigate(-1)}
-              className="flex-1 bg-slate-200 text-slate-800 py-3 rounded-lg font-bold text-lg hover:bg-slate-300 transition duration-200 flex items-center justify-center gap-2"
+              className="h-10 px-4 flex-1"
             >
               <FaTimes /> Cancel
-            </button>
+            </Button>
           </div>
         </form>
       </div>

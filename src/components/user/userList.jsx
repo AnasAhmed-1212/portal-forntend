@@ -1,3 +1,5 @@
+import { useWorkspaceFeedback } from "@/components/shared/WorkspaceFeedback";
+import { toast } from "sonner";
 import { API_BASE_URL } from "../../lib/api";
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
@@ -12,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const UserList = () => {
+  const { confirm } = useWorkspaceFeedback();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -46,7 +49,7 @@ const UserList = () => {
       }
     } catch (error) {
       console.error("Error fetching users:", error);
-      alert("Error fetching users");
+      toast.error("Error fetching users");
     } finally {
       setLoading(false);
     }
@@ -73,16 +76,16 @@ const UserList = () => {
             : user
         );
         setUsers(updatedUsers);
-        alert(response.data.message);
+        toast.success(response.data.message);
       }
     } catch (error) {
-      alert(error.response?.data?.error || "Error toggling user status");
+      toast.error(error.response?.data?.error || "Error toggling user status");
     }
   };
 
   // Delete user
   const handleDelete = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this user?")) return;
+    if (!await confirm("Are you sure you want to delete this user?")) return;
     try {
       const token = localStorage.getItem("token");
       const response = await axios.delete(`${API_BASE_URL}/api/user/${id}`, {
@@ -93,10 +96,10 @@ const UserList = () => {
       if (response.data.success) {
         const updatedUsers = users.filter((user) => user._id !== id);
         setUsers(updatedUsers);
-        alert("User deleted successfully");
+        toast.success("User deleted successfully");
       }
     } catch (error) {
-      alert(error.response?.data?.error || "Error deleting user");
+      toast.error(error.response?.data?.error || "Error deleting user");
     }
   };
 

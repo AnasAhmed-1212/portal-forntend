@@ -1,31 +1,34 @@
+import { lazy, Suspense } from "react";
+import { WorkspaceFeedback } from "@/components/shared/WorkspaceFeedback";
+import { RouteLoading } from "@/components/shared/RouteLoading";
 import {BrowserRouter, Routes, Route , Navigate} from 'react-router-dom';
 import { useAuth } from './context/authContext.jsx';
 import Login from './pages/Login.jsx';
-import AdminDashboard from './pages/AdminDashboard.jsx';
-import SellerDashboard from './pages/SellerDashboard.jsx';
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard.jsx"));
+const SellerDashboard = lazy(() => import("./pages/SellerDashboard.jsx"));
 import PrivateRoute from './utils/PrivateRoute.jsx';
 import RoleBaseRoute from './utils/RoleBaseRoute.jsx';
-import AdminSummary from './components/dashboard/AdminSummary.jsx';
-import SellerSummary from './components/dashboard/SellerSummary.jsx';
-import ListOfBuyer from './components/buyer/buyerList.jsx';
-import AddBuyer from './components/buyer/addBuyer.jsx';
-import BuyerEdit from './components/buyer/buyerEdit.jsx';
-import ItemsList from './components/items/ItemsList.jsx';
-import AddItems from './components/items/addItems.jsx';
-import EditItems from './components/items/EditItems.jsx';
-import InvoiceList from './components/invoice/list.jsx';
-import AddInvoice from './components/invoice/add.jsx';
-import InvoicePdf from './components/invoice/invoicePdf.jsx';
-import UserList from './components/user/userList.jsx';
-import AddUser from './components/user/addUser.jsx';
-import EditUser from './components/user/editUser.jsx';
-import SellerList from './components/seller/sellerList.jsx';
-import AddSeller from './components/seller/addSeller.jsx';
-import EditSeller from './components/seller/editSeller.jsx';
-import SandboxPanel from './components/sandbox/SandboxPanel.jsx';
+const AdminSummary = lazy(() => import("./components/dashboard/AdminSummary.jsx"));
+const SellerSummary = lazy(() => import("./components/dashboard/SellerSummary.jsx"));
+const ListOfBuyer = lazy(() => import("./components/buyer/buyerList.jsx"));
+const AddBuyer = lazy(() => import("./components/buyer/addBuyer.jsx"));
+const BuyerEdit = lazy(() => import("./components/buyer/buyerEdit.jsx"));
+const ItemsList = lazy(() => import("./components/items/ItemsList.jsx"));
+const AddItems = lazy(() => import("./components/items/addItems.jsx"));
+const EditItems = lazy(() => import("./components/items/EditItems.jsx"));
+const InvoiceList = lazy(() => import("./components/invoice/list.jsx"));
+const AddInvoice = lazy(() => import("./components/invoice/add.jsx"));
+const InvoicePdf = lazy(() => import("./components/invoice/invoicePdf.jsx"));
+const UserList = lazy(() => import("./components/user/userList.jsx"));
+const AddUser = lazy(() => import("./components/user/addUser.jsx"));
+const EditUser = lazy(() => import("./components/user/editUser.jsx"));
+const SellerList = lazy(() => import("./components/seller/sellerList.jsx"));
+const AddSeller = lazy(() => import("./components/seller/addSeller.jsx"));
+const EditSeller = lazy(() => import("./components/seller/editSeller.jsx"));
+const SandboxPanel = lazy(() => import("./components/sandbox/SandboxPanel.jsx"));
 import PetroleumAccess from './components/petroleum/PetroleumAccess.jsx';
-import PetroleumList from './components/petroleum/PetroleumList.jsx';
-import PetroleumEditor from './components/petroleum/PetroleumEditor.jsx';
+const PetroleumList = lazy(() => import("./components/petroleum/PetroleumList.jsx"));
+const PetroleumEditor = lazy(() => import("./components/petroleum/PetroleumEditor.jsx"));
 import { LoaderCircle } from 'lucide-react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
@@ -49,7 +52,9 @@ function App() {
 
   return (
     <TooltipProvider>
+      <WorkspaceFeedback>
      <BrowserRouter>
+      <Suspense fallback={<RouteLoading />}>
       <Routes>
       <Route path="/" element={<Navigate to={user ? homeRoute : "/login"} />}></Route>
       <Route path="/login" element={<Login/>}></Route>
@@ -60,8 +65,8 @@ function App() {
             <AdminDashboard/>
           </RoleBaseRoute>
         </PrivateRoute>
-        
-        
+
+
         }>
 
           <Route index element={<AdminSummary/>}></Route>
@@ -108,9 +113,9 @@ function App() {
           <Route path="/seller-dashboard/buyer/add/" element={<ListOfBuyer />}></Route>
           <Route path="/seller-dashboard/buyer/adding/" element={<AddBuyer />}></Route>
           <Route path="/seller-dashboard/buyer/:id" element={<BuyerEdit />} />
-          <Route path="/seller-dashboard/items" element={<ItemsList />}></Route> 
+          <Route path="/seller-dashboard/items" element={<ItemsList />}></Route>
           <Route path="/seller-dashboard/items/add" element={<AddItems />}></Route>
-          <Route path="/seller-dashboard/items/:id" element={<EditItems />} /> 
+          <Route path="/seller-dashboard/items/:id" element={<EditItems />} />
           <Route path="/seller-dashboard/invoice" element={<InvoiceList />}></Route>
           <Route path="/seller-dashboard/invoice/add" element={<AddInvoice />}></Route>
           <Route path="/seller-dashboard/invoice/edit/:id" element={<AddInvoice />}></Route>
@@ -118,7 +123,9 @@ function App() {
         </Route>
 
       </Routes>
+      </Suspense>
      </BrowserRouter>
+      </WorkspaceFeedback>
     </TooltipProvider>
   );
 }

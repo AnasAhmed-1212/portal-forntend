@@ -1,3 +1,5 @@
+import { useWorkspaceFeedback } from "@/components/shared/WorkspaceFeedback";
+import { toast } from "sonner";
 import { API_BASE_URL } from "../lib/api";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
@@ -47,13 +49,14 @@ export const buyerColumns = [
    BUYER ACTION BUTTONS
 ================================ */
 export const BuyerButtons = ({ _id, onBuyerDelete }) => {
+  const { confirm } = useWorkspaceFeedback();
   const navigate = useNavigate();
   const { user } = useAuth();
   const basePath = user?.role === "admin" ? "/admin-dashboard/buyer" : "/seller-dashboard/buyer";
 
   /* DELETE BUYER */
   const handleDelete = async (id) => {
-    const confirmDelete = window.confirm(
+    const confirmDelete = await confirm(
       "Are you sure you want to delete this buyer?"
     );
 
@@ -74,7 +77,7 @@ export const BuyerButtons = ({ _id, onBuyerDelete }) => {
         }
       } catch (error) {
         navigate(`${basePath}/add/`)
-        alert(error.response?.data?.error || "Delete failed");
+        toast.error(error.response?.data?.error || "Delete failed");
       }
     }
   };

@@ -1,3 +1,9 @@
+import { Checkbox } from "@/components/ui/checkbox";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { API_BASE_URL } from "../../lib/api";
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -39,27 +45,27 @@ const AddSeller = () => {
       });
 
       if (response.data.success) {
-        alert("Seller created successfully");
+        toast.success("Seller created successfully");
         navigate("/admin-dashboard/seller");
       }
     } catch (error) {
-      alert(error.response?.data?.error || "Error creating seller");
+      toast.error(error.response?.data?.error || "Error creating seller");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="legacy-form page-shell"><div className="mx-auto max-w-2xl">
+    <div className="portal-form page-shell"><div className="mx-auto max-w-2xl">
       {/* Header */}
       <div className="mb-6">
-        <button
+        <Button variant="ghost" type="button"
           onClick={() => navigate("/admin-dashboard/seller")}
-          className="flex items-center gap-2 text-slate-600 hover:text-slate-900 mb-4"
+          className="mb-4 -ml-2 h-9 text-muted-foreground"
         >
           <FaArrowLeft />
           <span>Back to Sellers</span>
-        </button>
+        </Button>
         <h1 className="text-2xl font-bold text-slate-900">Add New Seller</h1>
         <p className="text-sm text-slate-500 mt-1">
           Create a new seller/business account
@@ -70,20 +76,20 @@ const AddSeller = () => {
       <form onSubmit={handleSubmit} className="surface-card p-6">
         {/* Business Name */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-slate-700 mb-2">
+          <Label className="block text-sm font-medium text-slate-700 mb-2">
             Business Name <span className="text-red-500">*</span>
-          </label>
+          </Label>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <FaBuilding className="text-slate-400" />
             </div>
-            <input
+            <Input
               type="text"
               name="sellerBusinessName"
               value={formData.sellerBusinessName}
               onChange={handleChange}
               required
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all"
+              className="h-10 pl-10"
               placeholder="Enter business name"
             />
           </div>
@@ -91,31 +97,31 @@ const AddSeller = () => {
 
         {/* NTN/CNIC */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-slate-700 mb-2">
+          <Label className="block text-sm font-medium text-slate-700 mb-2">
             NTN/CNIC <span className="text-red-500">*</span>
-          </label>
-          <input
+          </Label>
+          <Input
             type="text"
             name="sellerNTNCNIC"
             value={formData.sellerNTNCNIC}
             onChange={handleChange}
             required
-            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all"
+            className="h-10"
             placeholder="Enter NTN or CNIC"
           />
         </div>
 
         {/* Province */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-slate-700 mb-2">
+          <Label className="block text-sm font-medium text-slate-700 mb-2">
             Province <span className="text-red-500">*</span>
-          </label>
-          <select
+          </Label>
+          <NativeSelect
             name="sellerProvince"
             value={formData.sellerProvince}
             onChange={handleChange}
             required
-            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all appearance-none"
+            className="h-10"
           >
             <option value="">Select Province</option>
             <option value="Punjab">Punjab</option>
@@ -124,25 +130,25 @@ const AddSeller = () => {
             <option value="Balochistan">Balochistan</option>
             <option value="Gilgit-Baltistan">Gilgit-Baltistan</option>
             <option value="Azad Jammu Kashmir">Azad Jammu Kashmir</option>
-          </select>
+          </NativeSelect>
         </div>
 
         {/* Address */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-slate-700 mb-2">
+          <Label className="block text-sm font-medium text-slate-700 mb-2">
             Address <span className="text-red-500">*</span>
-          </label>
+          </Label>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <FaMapMarkerAlt className="text-slate-400" />
             </div>
-            <input
+            <Input
               type="text"
               name="sellerAddress"
               value={formData.sellerAddress}
               onChange={handleChange}
               required
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all"
+              className="h-10 pl-10"
               placeholder="Enter address"
             />
           </div>
@@ -150,19 +156,19 @@ const AddSeller = () => {
 
         {/* Email */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-slate-700 mb-2">
+          <Label className="block text-sm font-medium text-slate-700 mb-2">
             Email
-          </label>
+          </Label>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <FaEnvelope className="text-slate-400" />
             </div>
-            <input
+            <Input
               type="email"
               name="sellerEmail"
               value={formData.sellerEmail}
               onChange={handleChange}
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all"
+              className="h-10 pl-10"
               placeholder="Enter email (optional)"
             />
           </div>
@@ -170,19 +176,19 @@ const AddSeller = () => {
 
         {/* Phone */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-slate-700 mb-2">
+          <Label className="block text-sm font-medium text-slate-700 mb-2">
             Phone
-          </label>
+          </Label>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <FaPhone className="text-slate-400" />
             </div>
-            <input
+            <Input
               type="text"
               name="sellerPhone"
               value={formData.sellerPhone}
               onChange={handleChange}
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all"
+              className="h-10 pl-10"
               placeholder="Enter phone (optional)"
             />
           </div>
@@ -190,21 +196,21 @@ const AddSeller = () => {
 
         {/* FBR Token */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-slate-700 mb-2">
+          <Label className="block text-sm font-medium text-slate-700 mb-2">
             FBR API Token <span className="text-red-500">*</span>
-          </label>
+          </Label>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <FaKey className="text-slate-400" />
             </div>
-            <input
+            <Input
               type="password"
               autoComplete="new-password"
               name="fbrToken"
               value={formData.fbrToken}
               onChange={handleChange}
               required
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all"
+              className="h-10 pl-10"
               placeholder="Enter FBR API token"
             />
           </div>
@@ -212,34 +218,28 @@ const AddSeller = () => {
 
         {/* Active Status */}
         <div className="mb-6">
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              name="isActive"
-              checked={formData.isActive}
-              onChange={handleChange}
-              className="w-5 h-5 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
-            />
+          <Label className="flex items-center gap-3 cursor-pointer">
+            <Checkbox id="isActive" name="isActive" checked={formData.isActive} onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, isActive: checked === true }))} />
             <span className="text-sm text-slate-700">Active</span>
-          </label>
+          </Label>
         </div>
 
         {/* Buttons */}
         <div className="flex gap-4">
-          <button
+          <Button
             type="submit"
             disabled={loading}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-bold text-sm transition-colors disabled:opacity-50"
+            className="h-10 px-4 flex-1"
           >
             {loading ? "Creating..." : "Create Seller"}
-          </button>
-          <button
+          </Button>
+          <Button variant="outline"
             type="button"
             onClick={() => navigate("/admin-dashboard/seller")}
-            className="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 py-3 rounded-xl font-bold text-sm transition-colors"
+            className="h-10 px-4 flex-1"
           >
             Cancel
-          </button>
+          </Button>
         </div>
       </form>
     </div></div>

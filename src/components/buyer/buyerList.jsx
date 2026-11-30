@@ -1,12 +1,12 @@
+import { toast } from "sonner";
 import { API_BASE_URL } from "../../lib/api";
 
 
 
 import React, { useEffect, useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "@/components/ui/data-table";
 import axios from "axios";
 import { buyerColumns, BuyerButtons } from "../../utils/BuyerHelper.jsx";
-import { customTableStyles } from "../../utils/tableStyles";
 import { useAuth } from "../../context/authContext.jsx";
 import EntityListPage from "../shared/EntityListPage.jsx";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -61,7 +61,7 @@ const BuyerList = () => {
         }
       } catch (error) {
         console.error(error);
-        alert("Error fetching buyers");
+        toast.error("Error fetching buyers");
       } finally {
         setLoading(false);
       }
@@ -91,7 +91,6 @@ const BuyerList = () => {
 
   return (
     <EntityListPage
-      eyebrow="Buyer setup"
       title="Manage buyers"
       description="Add, edit, and manage buyer information used on invoices."
       addLabel="Add buyer"
@@ -103,9 +102,9 @@ const BuyerList = () => {
         columns={buyerColumns}
         data={filteredBuyers}
         pagination
-        highlightOnHover
-        customStyles={customTableStyles}
-        responsive
+
+
+
       />
     </EntityListPage>
   );

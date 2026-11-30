@@ -5,8 +5,8 @@ import { useAuth } from "../../context/authContext";
 
 const navigation = [
   { to: "/seller-dashboard", label: "Overview", icon: LayoutDashboard, end: true },
-  { to: "/seller-dashboard/invoice", label: "Invoices", icon: FileText, end: true },
-  { to: "/seller-dashboard/buyer/add/", label: "Buyers", icon: UsersRound },
+  { to: "/seller-dashboard/invoice", label: "Invoices", icon: FileText },
+  { to: "/seller-dashboard/buyer/add/", match: "/seller-dashboard/buyer", label: "Buyers", icon: UsersRound },
   { to: "/seller-dashboard/items", label: "Items", icon: Boxes },
 ];
 

@@ -1,15 +1,8 @@
 import { API_BASE_URL } from "../../lib/api";
-import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
 import axios from "axios";
 import { useAuth } from "../../context/authContext.jsx";
-import SummaryCard from "./SummaryCard.jsx";
-import RevenueChart from "./RevenueChart.jsx";
-import { FaDollarSign, FaFileInvoice, FaFileInvoiceDollar, FaUsers, FaBox } from "react-icons/fa";
-import { ArrowRight, CircleCheck, Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import DashboardOverview from "./DashboardOverview.jsx";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const SellerSummary = () => {
@@ -80,91 +73,7 @@ const SellerSummary = () => {
     );
   }
 
-  return (
-    <div className="page-shell">
-      <div className="page-container">
-      <div className="mb-7">
-        <Badge variant="secondary" className="mb-3">Seller workspace</Badge>
-        <h1 className="page-heading">Welcome back, {user?.name || "Seller"}</h1>
-        <p className="page-description">Here is the latest activity for your digital invoicing account.</p>
-        {user?.sellerId && (
-          <p className="mt-2 text-sm font-medium text-primary">{user.sellerId.sellerBusinessName || "Your Company"}</p>
-        )}
-      </div>
-
-      <div className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <SummaryCard
-          icon={<FaDollarSign className="text-white text-2xl" />}
-          text="Total Revenue"
-          number={`PKR ${Number(stats.totalRevenue || 0).toLocaleString()}`}
-          bgColor="bg-gradient-to-br from-yellow-500 to-amber-600"
-        />
-        <SummaryCard
-          icon={<FaFileInvoice className="text-white text-2xl" />}
-          text="Invoices Not Published"
-          number={stats.unpublishedInvoices}
-          bgColor="bg-gradient-to-br from-teal-500 to-emerald-600"
-        />
-        <SummaryCard
-          icon={<FaFileInvoiceDollar className="text-white text-2xl" />}
-          text="Published"
-          number={stats.publishedInvoices}
-          bgColor="bg-gradient-to-br from-red-500 to-rose-600"
-        />
-      </div>
-
-      <Card className="mb-6">
-        <CardHeader className="border-b">
-          <CardTitle>Revenue trend</CardTitle>
-          <CardDescription>Invoice revenue over the last six months.</CardDescription>
-        </CardHeader>
-        <CardContent><RevenueChart series={stats.revenueSeries} /></CardContent>
-      </Card>
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader><CardTitle>Quick actions</CardTitle><CardDescription>Common seller tasks.</CardDescription></CardHeader>
-          <CardContent className="grid gap-2">
-            {[
-              ["/seller-dashboard/invoice/add", "Create new invoice"],
-              ["/seller-dashboard/buyer/adding", "Add new buyer"],
-              ["/seller-dashboard/items/add", "Add new item"],
-            ].map(([to, label]) => (
-              <Button key={to} asChild variant="outline" className="h-11 justify-start gap-3 px-3">
-                <Link to={to}><Plus className="text-primary" />{label}<ArrowRight className="ml-auto text-muted-foreground" /></Link>
-              </Button>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle>Account summary</CardTitle><CardDescription>Current workspace configuration.</CardDescription></CardHeader>
-          <CardContent className="space-y-4 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-muted-foreground"><FaFileInvoice /> Total invoices</span>
-              <span className="font-semibold">{stats.totalInvoices}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-muted-foreground"><FaUsers /> Total buyers</span>
-              <span className="font-semibold">{stats.totalBuyers}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-muted-foreground"><FaBox /> Total items</span>
-              <span className="font-semibold">{stats.totalItems}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">FBR token</span>
-              <Badge variant={user?.sellerId?.hasFbrToken ? "secondary" : "outline"}>
-                {user?.sellerId?.hasFbrToken && <CircleCheck className="size-3" />}
-                {user?.sellerId?.hasFbrToken ? "Configured" : "Not set"}
-              </Badge>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-      </div>
-    </div>
-  );
+  return <DashboardOverview user={user} stats={stats} />;
 };
 
 export default SellerSummary;

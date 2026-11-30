@@ -1,9 +1,9 @@
+import { toast } from "sonner";
 import { API_BASE_URL } from "../../lib/api";
 import React, { useEffect, useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "@/components/ui/data-table";
 import axios from "axios";
 import { itemsColumn, ItemButtons } from "../../utils/itemHelper.jsx";
-import { customTableStyles } from "../../utils/tableStyles";
 import { useAuth } from "../../context/authContext.jsx";
 import EntityListPage from "../shared/EntityListPage.jsx";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -64,7 +64,7 @@ const ItemsList = () => {
         }
       } catch (error) {
         console.error(error);
-        alert("Error fetching items");
+        toast.error("Error fetching items");
       } finally {
         setLoading(false);
       }
@@ -83,7 +83,7 @@ const filterItems = (e) => {
       item.hsCode.toLowerCase().includes(value) ||
       item.unitOfMeasurement.toLowerCase().includes(value) ||
       item.itemSaleType.toLowerCase().includes(value) ||
-      String(item.taxRate).toLowerCase().includes(value) ||   
+      String(item.taxRate).toLowerCase().includes(value) ||
       item.sroSchedule.toLowerCase().includes(value) ||
       item.sroItem.toLowerCase().includes(value)
     );
@@ -91,15 +91,14 @@ const filterItems = (e) => {
     setFilteredItems(filtered);
   };
 
-      
-    
+
+
   if (loading) {
     return <div className="page-shell"><div className="page-container space-y-4"><Skeleton className="h-20" /><Skeleton className="h-14" /><Skeleton className="h-96" /></div></div>;
   }
 
   return (
     <EntityListPage
-      eyebrow="Item setup"
       title="Manage items"
       description="Maintain products, HS codes, tax rates, and units of measurement."
       addLabel="Add item"
@@ -111,9 +110,9 @@ const filterItems = (e) => {
         columns={itemsColumn}
         data={filteredItems}
         pagination
-        highlightOnHover
-        customStyles={customTableStyles}
-        responsive
+
+
+
       />
     </EntityListPage>
   )

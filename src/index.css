@@ -1,4 +1,4 @@
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist/wght.css";
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -49,19 +49,19 @@
 
 :root {
   --radius: 0.75rem;
-  --background: oklch(0.985 0.004 250);
+  --background: #f5f7fb;
   --foreground: oklch(0.205 0.025 255);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.205 0.025 255);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.205 0.025 255);
-  --primary: oklch(0.53 0.215 259);
+  --primary: #244edb;
   --primary-foreground: oklch(0.985 0.005 250);
   --secondary: oklch(0.96 0.012 250);
   --secondary-foreground: oklch(0.28 0.04 255);
   --muted: oklch(0.965 0.008 250);
   --muted-foreground: oklch(0.55 0.025 255);
-  --accent: oklch(0.94 0.03 240);
+  --accent: #edf2ff;
   --accent-foreground: oklch(0.32 0.12 255);
   --destructive: oklch(0.58 0.235 28);
   --destructive-foreground: oklch(0.985 0 0);
@@ -69,15 +69,15 @@
   --input: oklch(0.91 0.014 250);
   --ring: oklch(0.59 0.19 255);
   --chart-1: oklch(0.55 0.21 259);
-  --chart-2: oklch(0.63 0.16 190);
+  --chart-2: #ff8a36;
   --chart-3: oklch(0.67 0.17 150);
   --chart-4: oklch(0.72 0.17 78);
   --chart-5: oklch(0.62 0.2 320);
-  --sidebar: oklch(0.19 0.035 258);
+  --sidebar: #121c32;
   --sidebar-foreground: oklch(0.94 0.01 250);
   --sidebar-primary: oklch(0.64 0.19 252);
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.27 0.05 258);
+  --sidebar-accent: #233453;
   --sidebar-accent-foreground: oklch(0.98 0.005 250);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.64 0.19 252);
@@ -104,15 +104,15 @@
 
 @layer components {
   .page-shell {
-    @apply min-h-[calc(100vh-4rem)] w-full min-w-0 max-w-full overflow-x-hidden bg-background p-4 sm:p-6 lg:p-8;
+    @apply min-h-[calc(100svh-4rem)] w-full min-w-0 max-w-full bg-background p-4 sm:p-6 lg:p-8;
   }
 
   .page-container {
-    @apply mx-auto w-full min-w-0 max-w-7xl;
+    @apply mx-auto w-full min-w-0 max-w-[92rem];
   }
 
   .page-heading {
-    @apply text-2xl font-semibold tracking-tight text-foreground sm:text-3xl;
+    @apply text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] text-foreground sm:text-[2rem];
   }
 
   .page-description {
@@ -131,18 +131,13 @@
     @apply rounded-xl border bg-card text-card-foreground shadow-sm;
   }
 
-  .legacy-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-  .legacy-form select,
-  .legacy-form textarea {
-    @apply w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-3 focus:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50;
+  .portal-form [data-slot="input"]:not([type="file"]),
+  .portal-form [data-slot="textarea"] {
+    @apply border-input bg-card shadow-none focus-visible:ring-ring/25;
   }
 
-  .legacy-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-  .legacy-form select {
-    @apply min-h-10;
-  }
-
-  .legacy-form label {
-    @apply text-sm font-medium text-foreground;
+  .portal-grid {
+    background-image: linear-gradient(#fff1 1px, transparent 1px), linear-gradient(90deg, #fff1 1px, transparent 1px);
+    background-size: 32px 32px;
   }
 }

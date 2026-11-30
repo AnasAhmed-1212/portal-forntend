@@ -1,3 +1,9 @@
+import { toast } from "sonner";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
 import { API_BASE_URL } from "../../lib/api";
 import axios from "axios";
 import React, { useState, useEffect } from "react";
@@ -41,7 +47,7 @@ const BuyerEdit = () => {
           setBuyer(response.data.data);
         }
       } catch (error) {
-        alert(error.response?.data?.error || "Error fetching buyer");
+        toast.error(error.response?.data?.error || "Error fetching buyer");
       } finally {
         setLoading(false);
       }
@@ -79,7 +85,7 @@ const BuyerEdit = () => {
         navigate(buyerListPath);
       }
     } catch (error) {
-      alert(error.response?.data?.error || "Update failed");
+      toast.error(error.response?.data?.error || "Update failed");
     }
   };
 
@@ -92,73 +98,72 @@ const BuyerEdit = () => {
   }
 
   return (
-    <div className="legacy-form page-shell flex items-center justify-center">
+    <div className="portal-form page-shell flex items-start justify-center">
       <div className="surface-card w-full max-w-2xl p-6 lg:p-8">
 
         <div className="mb-6">
           <h3 className="page-heading mb-1 text-center">Edit Buyer</h3>
           <p className="text-slate-600 text-center">Update buyer information</p>
-          <div className="h-1 w-12 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full mx-auto mt-3"></div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
 
           {/* Buyer Name */}
           <div>
-            <label className="block text-gray-700 font-medium mb-1">
+            <Label className="block text-gray-700 font-medium mb-1">
               Buyer Name
-            </label>
-            <input
+            </Label>
+            <Input
               name="buyerName"
               value={buyer.buyerName}
               onChange={handleChange}
               type="text"
-              className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white focus:shadow-lg focus:shadow-blue-500/10 transition duration-200"
+              className="h-10"
               required
             />
           </div>
 
           {/* NTN */}
           <div>
-            <label className="block text-gray-700 font-medium mb-1">
+            <Label className="block text-gray-700 font-medium mb-1">
               NTN/CNIC {buyer.registrationType === "Unregistered" ? "(Optional)" : "(Required for registered buyers)"}
-            </label>
-            <input
+            </Label>
+            <Input
               name="ntnNumber"
               value={buyer.ntnNumber || ""}
               onChange={handleChange}
               type="text"
-              className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white focus:shadow-lg focus:shadow-blue-500/10 transition duration-200"
+              className="h-10"
               required={buyer.registrationType === "Registered"}
             />
           </div>
 
           {/* Address */}
           <div>
-            <label className="block text-gray-700 font-medium mb-1">
+            <Label className="block text-gray-700 font-medium mb-1">
               Address
-            </label>
-            <textarea
+            </Label>
+            <Textarea
               name="address"
               value={buyer.address}
               onChange={handleChange}
               rows="3"
-              className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white focus:shadow-lg focus:shadow-blue-500/10 transition duration-200"
+              className="min-h-24 resize-y"
               required
             />
           </div>
 
           {/* Province */}
           <div>
-            <label className="block text-gray-700 font-medium mb-1">
+            <Label className="block text-gray-700 font-medium mb-1">
               Province
-            </label>
-            <select
+            </Label>
+            <NativeSelect
               name="province"
               value={buyer.province}
               onChange={handleChange}
               required
-              className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white focus:shadow-lg focus:shadow-blue-500/10 transition duration-200 cursor-pointer"
+              className="h-10"
             >
               <option value="">Select Province</option>
               <option value="Sindh">Sindh</option>
@@ -166,41 +171,41 @@ const BuyerEdit = () => {
               <option value="KPK">KPK</option>
               <option value="Balochistan">Balochistan</option>
               <option value="Islamabad">Islamabad</option>
-            </select>
+            </NativeSelect>
           </div>
 
           {/* Registration Type */}
           <div>
-            <label className="block text-gray-700 font-medium mb-1">
+            <Label className="block text-gray-700 font-medium mb-1">
               Registration Type
-            </label>
-            <select
+            </Label>
+            <NativeSelect
               name="registrationType"
               value={buyer.registrationType}
               onChange={handleChange}
               required
-              className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white focus:shadow-lg focus:shadow-blue-500/10 transition duration-200 cursor-pointer"
+              className="h-10"
             >
               <option value="">Select Type</option>
               <option value="Registered">Registered</option>
               <option value="Unregistered">Unregistered</option>
-            </select>
+            </NativeSelect>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-4 pt-4">
-            <button
+            <Button
               type="submit"
-              className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 text-white py-3 rounded-lg font-bold text-lg hover:shadow-lg hover:shadow-blue-500/50 hover:scale-105 transform transition duration-200 active:scale-95 flex items-center justify-center gap-2"
+              className="h-10 px-4 flex-1"
             >
               <FaSave /> Update Buyer
-            </button>
-            <button
+            </Button>
+            <Button variant="outline"
               type="button"
               onClick={() => navigate(-1)}
-              className="flex-1 bg-slate-200 text-slate-800 py-3 rounded-lg font-bold text-lg hover:bg-slate-300 hover:scale-105 transform transition duration-200 active:scale-95 flex items-center justify-center gap-2"
+              className="h-10 px-4 flex-1"
             >
               <FaTimes /> Cancel
-            </button>
+            </Button>
           </div>
 
         </form>

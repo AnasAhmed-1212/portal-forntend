@@ -1,3 +1,5 @@
+import { useWorkspaceFeedback } from "@/components/shared/WorkspaceFeedback";
+import { toast } from "sonner";
 import { API_BASE_URL } from "../lib/api";
 // itemHelper.jsx
 import axios from "axios";
@@ -26,12 +28,13 @@ export const itemsColumn = [
    ITEMS ACTION BUTTONS
 ================================ */
 export const ItemButtons = ({ _id, onItemsDelete }) => {
+  const { confirm } = useWorkspaceFeedback();
   const navigate = useNavigate();
   const { user } = useAuth();
   const basePath = user?.role === "admin" ? "/admin-dashboard/items" : "/seller-dashboard/items";
 
   const handleDelete = async (id) => {
-    const confirmDelete = window.confirm("Are you sure you want to delete this item?");
+    const confirmDelete = await confirm("Are you sure you want to delete this item?");
 
     if (confirmDelete) {
       try {
@@ -44,12 +47,12 @@ export const ItemButtons = ({ _id, onItemsDelete }) => {
           }
         );
 
-        if (response.data.success) { 
+        if (response.data.success) {
           onItemsDelete(id); // update UI without reload
-          navigate(basePath); // navigate to refresh list 
+          navigate(basePath); // navigate to refresh list
         }
       } catch (error) {
-        alert(error.response?.data?.error || "Delete failed");
+        toast.error(error.response?.data?.error || "Delete failed");
       }
     }
   };

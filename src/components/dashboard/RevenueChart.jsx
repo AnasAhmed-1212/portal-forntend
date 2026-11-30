@@ -79,12 +79,10 @@ const RevenueChart = ({ series = [] }) => {
   const glowId = `revenue-glow-${gradientId}`;
 
   return (
-    <div className="relative h-80 overflow-hidden rounded-xl border bg-gradient-to-br from-background via-background to-primary/[0.06] px-4 py-4 sm:px-5">
-      <div className="pointer-events-none absolute -top-16 right-4 h-40 w-40 rounded-full bg-cyan-300/40 blur-3xl" />
-      <div className="pointer-events-none absolute bottom-0 left-1/3 h-28 w-48 rounded-full bg-sky-300/20 blur-3xl" />
+    <div className="relative overflow-hidden rounded-xl border bg-[#f8faff] px-3 py-3 sm:px-4">
 
       <div className="relative mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="text-xs uppercase tracking-[0.18em] text-slate-500">Revenue Trend</div>
+        <div className="text-xs font-medium text-muted-foreground">Last six months</div>
         <div className="flex items-center gap-2 text-xs">
           <span className="rounded-full border border-white/80 bg-white/70 px-2.5 py-1 text-slate-600">
             Avg {formatCompactPKR(avgRevenue)}
@@ -101,7 +99,7 @@ const RevenueChart = ({ series = [] }) => {
         </div>
       </div>
 
-      <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} className="relative h-[250px] w-full">
+      <svg role="img" aria-label="Monthly invoiced revenue in Pakistani rupees" viewBox={`0 0 ${chartWidth} ${chartHeight}`} className="relative w-full">
         <defs>
           <linearGradient id={areaId} x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#0891b2" stopOpacity="0.34" />

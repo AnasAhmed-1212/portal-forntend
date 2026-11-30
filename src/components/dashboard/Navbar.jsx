@@ -1,5 +1,5 @@
-import React from "react";
-import { ChevronDown, LogOut, ShieldCheck } from "lucide-react";
+import { ChevronDown, ChevronRight, LogOut } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/authContext";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,10 @@ import {
 
 const Navbar = () => {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
+  const [, workspace, section] = pathname.split("/");
+  const labels = { buyer: "Buyers", items: "Items", invoice: "Invoices", seller: "Sellers",
+    users: "Users", petroleum: "Petroleum invoices", sandbox: "FBR Sandbox" };
 
   const initials = user?.name
     ? user.name
@@ -27,28 +31,27 @@ const Navbar = () => {
     : "NA";
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center border-b bg-background/92 px-4 shadow-sm backdrop-blur-xl lg:px-6">
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center border-b bg-card/95 px-4 backdrop-blur-md lg:px-7">
       <SidebarTrigger className="-ml-1 mr-2" />
       <Separator orientation="vertical" className="mr-3 hidden h-4 sm:block" />
 
-      <div className="min-w-0">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">Welcome back</p>
-        <p className="truncate text-sm font-semibold text-foreground">{user?.name || "User"}</p>
-      </div>
+      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
+        <Link to={`/${workspace}`} className="hidden text-muted-foreground hover:text-foreground sm:block">Workspace</Link>
+        <ChevronRight aria-hidden className="hidden size-3.5 text-muted-foreground/55 sm:block" />
+        <span className="truncate font-medium" aria-current="page">{labels[section] || "Overview"}</span>
+      </nav>
 
       <div className="ml-auto flex items-center gap-2">
-        <div className="hidden items-center gap-2 rounded-lg border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-xs sm:flex">
-          <ShieldCheck className="size-3.5 text-emerald-600" />
-          <span className="capitalize">{user?.role || "User"} access</span>
-        </div>
-
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="h-10 gap-2 px-1.5 sm:px-2" aria-label="Open account menu">
               <Avatar size="sm">
-                <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">{initials}</AvatarFallback>
+                <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials}</AvatarFallback>
               </Avatar>
-              <span className="hidden max-w-36 truncate text-sm font-medium sm:block">{user?.name || "User"}</span>
+              <span className="hidden min-w-0 text-left sm:block">
+                <span className="block max-w-36 truncate text-xs font-semibold leading-4">{user?.name || "User"}</span>
+                <span className="block text-[10px] leading-3 text-muted-foreground">{user?.role === "admin" ? "Administrator" : "Seller workspace"}</span>
+              </span>
               <ChevronDown className="hidden size-3.5 text-muted-foreground sm:block" />
             </Button>
           </DropdownMenuTrigger>
