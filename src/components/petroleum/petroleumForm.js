@@ -26,7 +26,7 @@ export const cataloguePetroleumLine = (product, quantity = 1) => ({
   productDescription: product.itemName, hsCode: product.hsCode, uoM: product.unitOfMeasurement,
   rate: formatPetroleumRate(product.taxRate), saleType: "Petroleum Products", quantity,
   discount: 0, extraTax: "", furtherTax: 0, fedPayable: 0, salesTaxWithheldAtSource: 0,
-  fixedNotifiedValueOrRetailPrice: 0, sroScheduleNo: product.sroSchedule || "", sroItemSerialNo: product.sroItem || "",
+  sroScheduleNo: product.sroSchedule || "", sroItemSerialNo: product.sroItem || "",
 });
 export const buyerInvoiceFields = (buyer) => ({
   buyerNTNCNIC: buyer.ntnNumber || "", buyerBusinessName: buyer.buyerBusinessName,

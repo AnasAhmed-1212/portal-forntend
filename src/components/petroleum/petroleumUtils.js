@@ -9,7 +9,7 @@ export const errorMessage = (error) => error.response?.data?.error || "Unable to
 export const statusLabel = { draft: "Draft", submitting: "Submitting", published: "Published", uncertain: "Needs confirmation" };
 export const newPetroleumItem = () => ({
   hsCode: "", productDescription: "", rate: "", uoM: "Liter", quantity: 1,
-  totalValues: 0, valueSalesExcludingST: 0, fixedNotifiedValueOrRetailPrice: 0,
+  totalValues: 0, valueSalesExcludingST: 0,
   salesTaxApplicable: 0, salesTaxWithheldAtSource: 0, extraTax: "", furtherTax: 0,
   sroScheduleNo: "", fedPayable: 0, discount: 0, saleType: "Petroleum Products", sroItemSerialNo: "",
 });
