@@ -73,6 +73,7 @@ import { API_BASE_URL } from "../../lib/api";
       invoiceDate: new Date().toISOString().slice(0, 10),
       buyerId: "",
       scenarioId: "SN001",
+      scenarioManuallySet: false,
       invoiceRefNo: "",
       items: [{ ...defaultItem }],
     });
@@ -191,6 +192,7 @@ import { API_BASE_URL } from "../../lib/api";
               invoiceDate: String(existingInvoice.invoiceDate || "").slice(0, 10),
               buyerId: matchedBuyer?._id || "",
               scenarioId: existingInvoice.scenarioId || "SN001",
+              scenarioManuallySet: Boolean(existingInvoice.scenarioId),
               invoiceRefNo: existingInvoice.invoiceRefNo || "",
               items: mappedItems.length ? mappedItems.map((item) => ({
                 ...item, ...calculateInvoiceLine(item),
@@ -216,8 +218,7 @@ import { API_BASE_URL } from "../../lib/api";
       const buyer = scopedBuyers.find((entry) => entry._id === buyerId);
 
       setInvoice((prev) => {
-        const isStandardRateScenario = prev.scenarioId === "SN001" || prev.scenarioId === "SN002";
-        const scenarioId = isStandardRateScenario
+        const scenarioId = !prev.scenarioManuallySet
           ? buyer?.registrationType === "Unregistered"
             ? "SN002"
             : "SN001"
@@ -361,7 +362,7 @@ import { API_BASE_URL } from "../../lib/api";
         buyerProvince: selectedBuyer.province || "",
         buyerAddress: selectedBuyer.address || "",
         invoiceRefNo: invoice.invoiceType === "Sale Invoice" ? "" : invoice.invoiceRefNo.trim(),
-        scenarioId: invoice.scenarioId || "SN001",
+        scenarioId: invoice.scenarioId.trim() || "SN001",
         buyerRegistrationType: selectedBuyer.registrationType || "Registered",
         items: invoice.items.map((itm, index) => {
           const amounts = lineAmounts[index];
@@ -468,6 +469,22 @@ import { API_BASE_URL } from "../../lib/api";
               <div>
                 <Label className="text-xs font-bold text-slate-500 uppercase">Invoice Date</Label>
                 <Input required type="date" name="invoiceDate" value={invoice.invoiceDate} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm" />
+              </div>
+              <div>
+                <Label htmlFor="invoice-scenario" className="mb-1 text-xs font-medium text-muted-foreground">Scenario ID</Label>
+                <Input
+                  id="invoice-scenario"
+                  name="scenarioId"
+                  type="text"
+                  value={invoice.scenarioId}
+                  onChange={(event) => {
+                    const scenarioId = event.target.value;
+                    setInvoice((prev) => ({ ...prev, scenarioId, scenarioManuallySet: true }));
+                  }}
+                  placeholder="SN001"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
               </div>
               {invoice.invoiceType !== "Sale Invoice" && <div>
                 <Label className="text-xs font-bold text-slate-500 uppercase">Original FBR Invoice Number</Label>
