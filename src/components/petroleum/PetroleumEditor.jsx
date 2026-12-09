@@ -23,6 +23,7 @@ const sellerFields = (seller) => seller ? {
 } : {};
 const money = (value) => "PKR " + (Number(value) || 0).toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const numericValue = (event) => event.target.value === "" ? "" : Number(event.target.value);
+const levyOptions = ["No Levy", "Quantity", "Value"];
 const additionalAmounts = [
   ["fixedNotifiedValueOrRetailPrice", "Fixed notified / retail value"],
   ["salesTaxWithheldAtSource", "Sales tax withheld at source"],
@@ -64,6 +65,7 @@ export default function PetroleumEditor() {
     String(product.itemSaleType || "").trim().toLowerCase() === "petroleum products");
   const displayedPayload = readOnly ? payload : { ...payload, ...sellerFields(selectedSeller) };
   const currentItem = payload.items[activeItem] || payload.items[0];
+  const levyValue = levyOptions.find((option) => option.toLowerCase() === String(currentItem.petroleumLevyOn ?? "").trim().toLowerCase()) || "";
   const currentLink = itemLinks[activeItem] || {};
   const totals = payload.items.reduce((sum, item) => ({
     subtotal: sum.subtotal + (Number(item.valueSalesExcludingST) || 0),
@@ -264,7 +266,15 @@ export default function PetroleumEditor() {
           <div className="min-w-0 space-y-4">
             <Field id="petroleum-date" label="Invoice date" type="date" required value={payload.invoiceDate} onChange={(event) => update("invoiceDate", event.target.value)} />
             <Field id="petroleum-ref" label={payload.invoiceType === "Debit Note" ? "Original FBR invoice number" : "Invoice reference no"} placeholder="Optional Ref No" required={payload.invoiceType === "Debit Note"} value={payload.invoiceRefNo} onChange={(event) => update("invoiceRefNo", event.target.value)} />
-            <div><Field id="petroleum-levy" label={"Petroleum levy on (item " + (activeItem + 1) + ")"} type="number" min="0" step="any" value={currentItem.petroleumLevyOn ?? 0} onChange={(event) => updateItem(activeItem, "petroleumLevyOn", numericValue(event))} /><p className="mt-1 text-[11px] text-slate-500">Enter the quantity subject to levy; use 0 for no levy.</p></div>
+            <div className="space-y-1.5">
+              <Label htmlFor="petroleum-levy" className="text-[11px] font-medium uppercase text-slate-500">Petroleum levy on (item {activeItem + 1})</Label>
+              {readOnly ? <Input id="petroleum-levy" value={currentItem.petroleumLevyOn ?? ""} readOnly /> :
+                <NativeSelect id="petroleum-levy" className="form-control bg-slate-50/80" value={levyValue} aria-describedby="petroleum-levy-help" onChange={(event) => updateItem(activeItem, "petroleumLevyOn", event.target.value)}>
+                  <option value="">Select levy basis</option>
+                  {levyOptions.map((option) => <option key={option}>{option}</option>)}
+                </NativeSelect>}
+              {!readOnly && <p id="petroleum-levy-help" className="text-[11px] text-slate-500">Choose the applicable basis for each item before validating. Select No Levy only where none applies.</p>}
+            </div>
           </div>
           <div className="min-w-0 space-y-4">
             <Field id="petroleum-scenario" label="Scenario ID" value="SN012" readOnly />
