@@ -361,7 +361,7 @@ import { API_BASE_URL } from "../../lib/api";
         buyerBusinessName: selectedBuyer.buyerBusinessName || "",
         buyerProvince: selectedBuyer.province || "",
         buyerAddress: selectedBuyer.address || "",
-        invoiceRefNo: invoice.invoiceType === "Sale Invoice" ? "" : invoice.invoiceRefNo.trim(),
+        invoiceRefNo: invoice.invoiceRefNo.trim(),
         scenarioId: invoice.scenarioId.trim() || "SN001",
         buyerRegistrationType: selectedBuyer.registrationType || "Registered",
         items: invoice.items.map((itm, index) => {
@@ -486,10 +486,21 @@ import { API_BASE_URL } from "../../lib/api";
                   spellCheck={false}
                 />
               </div>
-              {invoice.invoiceType !== "Sale Invoice" && <div>
-                <Label className="text-xs font-bold text-slate-500 uppercase">Original FBR Invoice Number</Label>
-                <Input required type="text" name="invoiceRefNo" value={invoice.invoiceRefNo} onChange={handleInvoiceChange} className="w-full mt-1 p-2 lg:p-3 border rounded-lg text-sm" />
-              </div>}
+              <div>
+                <Label htmlFor="invoice-reference" className="mb-1 text-xs font-medium text-muted-foreground">
+                  {invoice.invoiceType === "Sale Invoice"
+                    ? "Invoice Reference No. (optional)"
+                    : "Original FBR Invoice Number"}
+                </Label>
+                <Input
+                  id="invoice-reference"
+                  name="invoiceRefNo"
+                  type="text"
+                  required={invoice.invoiceType !== "Sale Invoice"}
+                  value={invoice.invoiceRefNo}
+                  onChange={handleInvoiceChange}
+                />
+              </div>
               {isPetroleumItem(invoice.items[activeItemIndex]) && <div>
                 <Label className="text-xs font-bold text-slate-500 uppercase">
                   Petroleum Levy On (Item {activeItemIndex + 1})
